@@ -1,0 +1,684 @@
+{
+  "summary": {
+    "Static Slicing (FIFO)": {
+      "mean_latency_ms": {
+        "mean": 114.8498,
+        "std": 89.8318,
+        "ci95_low": 91.1085,
+        "ci95_high": 138.5911
+      },
+      "p95_latency_ms": {
+        "mean": 281.6222,
+        "std": 205.6208,
+        "ci95_low": 227.2795,
+        "ci95_high": 335.965
+      },
+      "p99_latency_ms": {
+        "mean": 286.8934,
+        "std": 210.4741,
+        "ci95_low": 231.2679,
+        "ci95_high": 342.5188
+      },
+      "jitter_ms": {
+        "mean": 105.3526,
+        "std": 76.1253,
+        "ci95_low": 85.2337,
+        "ci95_high": 125.4714
+      },
+      "packet_loss_pct": {
+        "mean": 25.3762,
+        "std": 33.7793,
+        "ci95_low": 16.4488,
+        "ci95_high": 34.3036
+      },
+      "crit_mean_lat_ms": {
+        "mean": 108.9499,
+        "std": 157.5235,
+        "ci95_low": 67.3185,
+        "ci95_high": 150.5812
+      },
+      "crit_p95_lat_ms": {
+        "mean": 146.7566,
+        "std": 195.5999,
+        "ci95_low": 95.0622,
+        "ci95_high": 198.451
+      },
+      "crit_viol_2ms_pct": {
+        "mean": 36.7717,
+        "std": 45.1018,
+        "ci95_low": 24.8519,
+        "ci95_high": 48.6915
+      },
+      "crit_viol_10ms_pct": {
+        "mean": 36.7717,
+        "std": 45.1018,
+        "ci95_low": 24.8519,
+        "ci95_high": 48.6915
+      },
+      "non_crit_tput_mbps": {
+        "mean": 14.6955,
+        "std": 12.6853,
+        "ci95_low": 11.3429,
+        "ci95_high": 18.0481
+      },
+      "reconfig_cost": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      }
+    },
+    "Reactive Threshold": {
+      "mean_latency_ms": {
+        "mean": 103.7049,
+        "std": 80.8591,
+        "ci95_low": 82.3349,
+        "ci95_high": 125.0748
+      },
+      "p95_latency_ms": {
+        "mean": 263.2621,
+        "std": 190.7381,
+        "ci95_low": 212.8527,
+        "ci95_high": 313.6716
+      },
+      "p99_latency_ms": {
+        "mean": 281.4145,
+        "std": 201.5037,
+        "ci95_low": 228.1598,
+        "ci95_high": 334.6691
+      },
+      "jitter_ms": {
+        "mean": 95.8699,
+        "std": 69.4035,
+        "ci95_low": 77.5275,
+        "ci95_high": 114.2122
+      },
+      "packet_loss_pct": {
+        "mean": 14.6235,
+        "std": 25.3697,
+        "ci95_low": 7.9186,
+        "ci95_high": 21.3283
+      },
+      "crit_mean_lat_ms": {
+        "mean": 96.2019,
+        "std": 137.6584,
+        "ci95_low": 59.8207,
+        "ci95_high": 132.5832
+      },
+      "crit_p95_lat_ms": {
+        "mean": 137.2196,
+        "std": 180.6106,
+        "ci95_low": 89.4867,
+        "ci95_high": 184.9525
+      },
+      "crit_viol_2ms_pct": {
+        "mean": 36.7717,
+        "std": 45.2657,
+        "ci95_low": 24.8086,
+        "ci95_high": 48.7348
+      },
+      "crit_viol_10ms_pct": {
+        "mean": 36.7717,
+        "std": 45.2657,
+        "ci95_low": 24.8086,
+        "ci95_high": 48.7348
+      },
+      "non_crit_tput_mbps": {
+        "mean": 16.5276,
+        "std": 15.4461,
+        "ci95_low": 12.4455,
+        "ci95_high": 20.6098
+      },
+      "reconfig_cost": {
+        "mean": 0.0087,
+        "std": 0.024,
+        "ci95_low": 0.0024,
+        "ci95_high": 0.015
+      }
+    },
+    "Prediction Only": {
+      "mean_latency_ms": {
+        "mean": 100.7407,
+        "std": 78.0247,
+        "ci95_low": 80.1198,
+        "ci95_high": 121.3616
+      },
+      "p95_latency_ms": {
+        "mean": 263.1096,
+        "std": 194.9887,
+        "ci95_low": 211.5768,
+        "ci95_high": 314.6425
+      },
+      "p99_latency_ms": {
+        "mean": 282.4138,
+        "std": 206.2735,
+        "ci95_low": 227.8985,
+        "ci95_high": 336.929
+      },
+      "jitter_ms": {
+        "mean": 94.1245,
+        "std": 69.0087,
+        "ci95_low": 75.8865,
+        "ci95_high": 112.3626
+      },
+      "packet_loss_pct": {
+        "mean": 12.2477,
+        "std": 21.145,
+        "ci95_low": 6.6594,
+        "ci95_high": 17.8361
+      },
+      "crit_mean_lat_ms": {
+        "mean": 98.8781,
+        "std": 141.4805,
+        "ci95_low": 61.4867,
+        "ci95_high": 136.2694
+      },
+      "crit_p95_lat_ms": {
+        "mean": 145.964,
+        "std": 195.1024,
+        "ci95_low": 94.4011,
+        "ci95_high": 197.5269
+      },
+      "crit_viol_2ms_pct": {
+        "mean": 37.499,
+        "std": 45.9618,
+        "ci95_low": 25.3519,
+        "ci95_high": 49.6461
+      },
+      "crit_viol_10ms_pct": {
+        "mean": 37.499,
+        "std": 45.9618,
+        "ci95_low": 25.3519,
+        "ci95_high": 49.6461
+      },
+      "non_crit_tput_mbps": {
+        "mean": 16.8851,
+        "std": 15.8602,
+        "ci95_low": 12.6935,
+        "ci95_high": 21.0767
+      },
+      "reconfig_cost": {
+        "mean": 0.0119,
+        "std": 0.0199,
+        "ci95_low": 0.0066,
+        "ci95_high": 0.0171
+      }
+    },
+    "Semantic Only": {
+      "mean_latency_ms": {
+        "mean": 83.0037,
+        "std": 69.8397,
+        "ci95_low": 64.546,
+        "ci95_high": 101.4614
+      },
+      "p95_latency_ms": {
+        "mean": 245.4757,
+        "std": 192.9375,
+        "ci95_low": 194.485,
+        "ci95_high": 296.4665
+      },
+      "p99_latency_ms": {
+        "mean": 265.3101,
+        "std": 206.6281,
+        "ci95_low": 210.7011,
+        "ci95_high": 319.9191
+      },
+      "jitter_ms": {
+        "mean": 86.0954,
+        "std": 67.5568,
+        "ci95_low": 68.2411,
+        "ci95_high": 103.9498
+      },
+      "packet_loss_pct": {
+        "mean": 13.1225,
+        "std": 23.0426,
+        "ci95_low": 7.0327,
+        "ci95_high": 19.2124
+      },
+      "crit_mean_lat_ms": {
+        "mean": 0.1632,
+        "std": 0.1829,
+        "ci95_low": 0.1149,
+        "ci95_high": 0.2116
+      },
+      "crit_p95_lat_ms": {
+        "mean": 0.1817,
+        "std": 0.2115,
+        "ci95_low": 0.1258,
+        "ci95_high": 0.2376
+      },
+      "crit_viol_2ms_pct": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      },
+      "crit_viol_10ms_pct": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      },
+      "non_crit_tput_mbps": {
+        "mean": 16.7872,
+        "std": 15.7415,
+        "ci95_low": 12.627,
+        "ci95_high": 20.9475
+      },
+      "reconfig_cost": {
+        "mean": 0.0783,
+        "std": 0.0423,
+        "ci95_low": 0.0671,
+        "ci95_high": 0.0894
+      }
+    },
+    "5QI Priority + Preemption": {
+      "mean_latency_ms": {
+        "mean": 120.9901,
+        "std": 90.9467,
+        "ci95_low": 96.9541,
+        "ci95_high": 145.0261
+      },
+      "p95_latency_ms": {
+        "mean": 281.6511,
+        "std": 205.6312,
+        "ci95_low": 227.3056,
+        "ci95_high": 335.9966
+      },
+      "p99_latency_ms": {
+        "mean": 287.6035,
+        "std": 211.1295,
+        "ci95_low": 231.8048,
+        "ci95_high": 343.4021
+      },
+      "jitter_ms": {
+        "mean": 108.3548,
+        "std": 76.9545,
+        "ci95_low": 88.0168,
+        "ci95_high": 128.6928
+      },
+      "packet_loss_pct": {
+        "mean": 25.3762,
+        "std": 33.7793,
+        "ci95_low": 16.4488,
+        "ci95_high": 34.3036
+      },
+      "crit_mean_lat_ms": {
+        "mean": 0.2086,
+        "std": 0.2471,
+        "ci95_low": 0.1433,
+        "ci95_high": 0.2739
+      },
+      "crit_p95_lat_ms": {
+        "mean": 0.2529,
+        "std": 0.3453,
+        "ci95_low": 0.1616,
+        "ci95_high": 0.3441
+      },
+      "crit_viol_2ms_pct": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      },
+      "crit_viol_10ms_pct": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      },
+      "non_crit_tput_mbps": {
+        "mean": 14.6952,
+        "std": 12.685,
+        "ci95_low": 11.3427,
+        "ci95_high": 18.0477
+      },
+      "reconfig_cost": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      }
+    },
+    "PPO-Only (OREO-style)": {
+      "mean_latency_ms": {
+        "mean": 115.7316,
+        "std": 90.6544,
+        "ci95_low": 91.7729,
+        "ci95_high": 139.6904
+      },
+      "p95_latency_ms": {
+        "mean": 292.4502,
+        "std": 211.7055,
+        "ci95_low": 236.4993,
+        "ci95_high": 348.4011
+      },
+      "p99_latency_ms": {
+        "mean": 301.1321,
+        "std": 214.5163,
+        "ci95_low": 244.4384,
+        "ci95_high": 357.8258
+      },
+      "jitter_ms": {
+        "mean": 106.1602,
+        "std": 76.6617,
+        "ci95_low": 85.8996,
+        "ci95_high": 126.4208
+      },
+      "packet_loss_pct": {
+        "mean": 26.5738,
+        "std": 32.8667,
+        "ci95_low": 17.8876,
+        "ci95_high": 35.26
+      },
+      "crit_mean_lat_ms": {
+        "mean": 114.8376,
+        "std": 162.5262,
+        "ci95_low": 71.8841,
+        "ci95_high": 157.791
+      },
+      "crit_p95_lat_ms": {
+        "mean": 155.0764,
+        "std": 202.6906,
+        "ci95_low": 101.508,
+        "ci95_high": 208.6447
+      },
+      "crit_viol_2ms_pct": {
+        "mean": 36.8935,
+        "std": 45.3068,
+        "ci95_low": 24.9195,
+        "ci95_high": 48.8674
+      },
+      "crit_viol_10ms_pct": {
+        "mean": 36.8935,
+        "std": 45.3068,
+        "ci95_low": 24.9195,
+        "ci95_high": 48.8674
+      },
+      "non_crit_tput_mbps": {
+        "mean": 14.8185,
+        "std": 12.8593,
+        "ci95_low": 11.42,
+        "ci95_high": 18.217
+      },
+      "reconfig_cost": {
+        "mean": 0.0023,
+        "std": 0.0026,
+        "ci95_low": 0.0016,
+        "ci95_high": 0.003
+      }
+    },
+    "Lagrangian PPO": {
+      "mean_latency_ms": {
+        "mean": 122.1996,
+        "std": 91.5904,
+        "ci95_low": 97.9935,
+        "ci95_high": 146.4057
+      },
+      "p95_latency_ms": {
+        "mean": 296.5568,
+        "std": 213.5812,
+        "ci95_low": 240.1102,
+        "ci95_high": 353.0034
+      },
+      "p99_latency_ms": {
+        "mean": 307.3435,
+        "std": 216.9523,
+        "ci95_low": 250.006,
+        "ci95_high": 364.681
+      },
+      "jitter_ms": {
+        "mean": 109.9758,
+        "std": 77.8708,
+        "ci95_low": 89.3956,
+        "ci95_high": 130.5559
+      },
+      "packet_loss_pct": {
+        "mean": 26.4163,
+        "std": 33.2773,
+        "ci95_low": 17.6215,
+        "ci95_high": 35.211
+      },
+      "crit_mean_lat_ms": {
+        "mean": 0.2109,
+        "std": 0.2505,
+        "ci95_low": 0.1447,
+        "ci95_high": 0.2771
+      },
+      "crit_p95_lat_ms": {
+        "mean": 0.266,
+        "std": 0.359,
+        "ci95_low": 0.1711,
+        "ci95_high": 0.3608
+      },
+      "crit_viol_2ms_pct": {
+        "mean": 0.3636,
+        "std": 2.6968,
+        "ci95_low": -0.3491,
+        "ci95_high": 1.0764
+      },
+      "crit_viol_10ms_pct": {
+        "mean": 0.3636,
+        "std": 2.6968,
+        "ci95_low": -0.3491,
+        "ci95_high": 1.0764
+      },
+      "non_crit_tput_mbps": {
+        "mean": 14.6212,
+        "std": 12.5614,
+        "ci95_low": 11.3014,
+        "ci95_high": 17.941
+      },
+      "reconfig_cost": {
+        "mean": 0.0073,
+        "std": 0.0035,
+        "ci95_low": 0.0064,
+        "ci95_high": 0.0083
+      }
+    },
+    "CogniNet-6G (Exact KKT)": {
+      "mean_latency_ms": {
+        "mean": 97.3644,
+        "std": 80.8685,
+        "ci95_low": 75.9919,
+        "ci95_high": 118.7368
+      },
+      "p95_latency_ms": {
+        "mean": 277.0266,
+        "std": 210.5701,
+        "ci95_low": 221.3758,
+        "ci95_high": 332.6774
+      },
+      "p99_latency_ms": {
+        "mean": 297.0317,
+        "std": 221.578,
+        "ci95_low": 238.4717,
+        "ci95_high": 355.5918
+      },
+      "jitter_ms": {
+        "mean": 100.0694,
+        "std": 76.2615,
+        "ci95_low": 79.9146,
+        "ci95_high": 120.2243
+      },
+      "packet_loss_pct": {
+        "mean": 25.0338,
+        "std": 32.6825,
+        "ci95_low": 16.3962,
+        "ci95_high": 33.6713
+      },
+      "crit_mean_lat_ms": {
+        "mean": 0.1631,
+        "std": 0.1859,
+        "ci95_low": 0.114,
+        "ci95_high": 0.2123
+      },
+      "crit_p95_lat_ms": {
+        "mean": 0.1939,
+        "std": 0.241,
+        "ci95_low": 0.1303,
+        "ci95_high": 0.2576
+      },
+      "crit_viol_2ms_pct": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      },
+      "crit_viol_10ms_pct": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      },
+      "non_crit_tput_mbps": {
+        "mean": 15.1734,
+        "std": 13.413,
+        "ci95_low": 11.6285,
+        "ci95_high": 18.7183
+      },
+      "reconfig_cost": {
+        "mean": 0.0296,
+        "std": 0.0434,
+        "ci95_low": 0.0181,
+        "ci95_high": 0.041
+      }
+    }
+  },
+  "wilcoxon_vs_cogninet": {
+    "Static Slicing (FIFO)": {
+      "mean_latency_ms": {
+        "mean_diff_cogni_minus_other": -17.4855,
+        "wilcoxon_p": 8.175826143119853e-10
+      },
+      "crit_mean_lat_ms": {
+        "mean_diff_cogni_minus_other": -108.7867,
+        "wilcoxon_p": 1.2290322210248409e-05
+      },
+      "crit_viol_2ms_pct": {
+        "mean_diff_cogni_minus_other": -36.7717,
+        "wilcoxon_p": 8.731061340575163e-06
+      },
+      "reconfig_cost": {
+        "mean_diff_cogni_minus_other": 0.0296,
+        "wilcoxon_p": 1.1076151546135735e-10
+      }
+    },
+    "Reactive Threshold": {
+      "mean_latency_ms": {
+        "mean_diff_cogni_minus_other": -6.3405,
+        "wilcoxon_p": 0.012830891885118887
+      },
+      "crit_mean_lat_ms": {
+        "mean_diff_cogni_minus_other": -96.0388,
+        "wilcoxon_p": 1.2290322210248409e-05
+      },
+      "crit_viol_2ms_pct": {
+        "mean_diff_cogni_minus_other": -36.7717,
+        "wilcoxon_p": 7.996724794214219e-06
+      },
+      "reconfig_cost": {
+        "mean_diff_cogni_minus_other": 0.0209,
+        "wilcoxon_p": 1.1076151546135735e-10
+      }
+    },
+    "Prediction Only": {
+      "mean_latency_ms": {
+        "mean_diff_cogni_minus_other": -3.3763,
+        "wilcoxon_p": 0.047064875492777734
+      },
+      "crit_mean_lat_ms": {
+        "mean_diff_cogni_minus_other": -98.7149,
+        "wilcoxon_p": 1.2290322210248409e-05
+      },
+      "crit_viol_2ms_pct": {
+        "mean_diff_cogni_minus_other": -37.499,
+        "wilcoxon_p": 7.20423159490452e-06
+      },
+      "reconfig_cost": {
+        "mean_diff_cogni_minus_other": 0.0177,
+        "wilcoxon_p": 5.777884715162269e-05
+      }
+    },
+    "Semantic Only": {
+      "mean_latency_ms": {
+        "mean_diff_cogni_minus_other": 14.3607,
+        "wilcoxon_p": 6.896012135616511e-05
+      },
+      "crit_mean_lat_ms": {
+        "mean_diff_cogni_minus_other": -0.0001,
+        "wilcoxon_p": 0.41183950024590854
+      },
+      "crit_viol_2ms_pct": {
+        "mean_diff_cogni_minus_other": 0.0,
+        "wilcoxon_p": 1.0
+      },
+      "reconfig_cost": {
+        "mean_diff_cogni_minus_other": -0.0487,
+        "wilcoxon_p": 1.1076151546135735e-10
+      }
+    },
+    "5QI Priority + Preemption": {
+      "mean_latency_ms": {
+        "mean_diff_cogni_minus_other": -23.6257,
+        "wilcoxon_p": 1.1076151546135735e-10
+      },
+      "crit_mean_lat_ms": {
+        "mean_diff_cogni_minus_other": -0.0455,
+        "wilcoxon_p": 1.223471913060967e-05
+      },
+      "crit_viol_2ms_pct": {
+        "mean_diff_cogni_minus_other": 0.0,
+        "wilcoxon_p": 1.0
+      },
+      "reconfig_cost": {
+        "mean_diff_cogni_minus_other": 0.0296,
+        "wilcoxon_p": 1.1076151546135735e-10
+      }
+    },
+    "PPO-Only (OREO-style)": {
+      "mean_latency_ms": {
+        "mean_diff_cogni_minus_other": -18.3673,
+        "wilcoxon_p": 1.1076151546135735e-10
+      },
+      "crit_mean_lat_ms": {
+        "mean_diff_cogni_minus_other": -114.6744,
+        "wilcoxon_p": 1.2290322210248409e-05
+      },
+      "crit_viol_2ms_pct": {
+        "mean_diff_cogni_minus_other": -36.8935,
+        "wilcoxon_p": 7.988856863997952e-06
+      },
+      "reconfig_cost": {
+        "mean_diff_cogni_minus_other": 0.0273,
+        "wilcoxon_p": 1.1076151546135735e-10
+      }
+    },
+    "Lagrangian PPO": {
+      "mean_latency_ms": {
+        "mean_diff_cogni_minus_other": -24.8352,
+        "wilcoxon_p": 1.1076151546135735e-10
+      },
+      "crit_mean_lat_ms": {
+        "mean_diff_cogni_minus_other": -0.0478,
+        "wilcoxon_p": 1.570510001975002e-05
+      },
+      "crit_viol_2ms_pct": {
+        "mean_diff_cogni_minus_other": -0.3636,
+        "wilcoxon_p": 0.31731050786291415
+      },
+      "reconfig_cost": {
+        "mean_diff_cogni_minus_other": 0.0222,
+        "wilcoxon_p": 6.300751490353054e-06
+      }
+    }
+  },
+  "n_trials": 440,
+  "seeds": [
+    42,
+    101,
+    202,
+    303,
+    999
+  ]
+}

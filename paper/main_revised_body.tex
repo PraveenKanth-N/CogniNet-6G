@@ -1,0 +1,620 @@
+% Shared body for main_revised.tex (clean) and main_revised_marked.tex (blue = revised/added).
+% Untouched accurate humanized passages from the submitted manuscript are kept outside \rev{...}.
+
+\markedbanner
+
+\begin{center}
+\vspace*{-0.2em}
+{\LARGE\textbf{\sffamily CogniNet-6G: A Closed-Loop Digital Twin Framework for Predictive \rev{Priority-Aware Network Slicing in Private 28\,GHz} Industrial Robot Networks}\par}
+\vspace{0.8em}
+{\normalsize\sffamily \textbf{Dharma S}\textsuperscript{1},\ \ \textbf{Kishore B}\textsuperscript{1},\ \ \textbf{Praveen Kanth N}\textsuperscript{1},\ \ \textbf{Mohanasundaram R}\textsuperscript{1,*},\ \ \textbf{Deepak Raj D M}\textsuperscript{1,*}\par}
+\vspace{0.4em}
+{\small\sffamily \textsuperscript{1}School of Computer Science and Engineering, Vellore Institute of Technology, Vellore 632014, Tamil Nadu, India\par}
+\vspace{0.25em}
+{\small\sffamily \textsuperscript{*}Corresponding authors: \texttt{mohanasundaramr@vit.ac.in}, \texttt{deepakraj.dm@vit.ac.in}\par}
+\end{center}
+\vspace{0.6em}
+
+\begin{quote}
+\small
+\textbf{\sffamily Abstract}\quad To operate effectively on a fully automated shop floor, high bandwidth inspection feeds and high reliability, low latency operation are required. \rev{Maintaining functional safety requires keeping emergency-stop (E-stop) delivery latency within tight millisecond budgets (1--2\,ms transfer intervals for motion control under 3GPP TS~22.104 and 5--10\,ms packet delay budgets under 3GPP TS~23.501).} Line of sight disruptions are common with physical objects like overhead gantry cranes, tall storage racks, and moving steel containers in high-frequency 28\,GHz mmWave private cellular links, causing sudden signal fluctuations. In conventional network \rev{slice} schedulers, quotas for Physical Resource Blocks (PRB) for network slices are dynamically adjusted after the queues have built up and packets have been dropped due to link quality. \rev{When reactive control lags behind bursty contention or rapid blockage, E-stop frames can miss keep-alive deadlines and trigger safety stops on mobile robots operating at 0.8--1.2\,m/s (and up to 2.0\,m/s in industrial plants).} In this work, we introduce CogniNet-6G, a closed-loop digital twin framework \rev{evaluated on 5G~NR numerology at 28\,GHz (configured as a private factory link)} that couples traffic forecasting, header-based priority classification, and safe reinforcement learning. \rev{A 2-layer unidirectional Long Short-Term Memory (LSTM) network forecasts aggregate QoS demand over a 2.0\,s lookahead horizon, and a 3-layer Multi-Layer Perceptron (MLP) maps 8-feature packet metadata into continuous priority weights for sub-millisecond data-plane preemption. At each 0.5\,s control epoch, a Proximal Policy Optimization (PPO) agent proposes per-robot bandwidth shares, and an exact Karush--Kuhn--Tucker (KKT) Euclidean water-filling projection operator ($\Pi_{\mathcal{C}}$) enforces a configurable minimum bandwidth share ($a_{\text{URLLC}} \ge a_{\min}$, default $0.20$) for safety-critical robots. Across a calibrated Python packet-level 3GPP TR~38.901 InF-SL co-simulation spanning 11 scenarios (A--K), 8 distinct schedulers, and 5 random seeds (440 trials; 26,400 total control steps across the benchmark), CogniNet-6G achieves $0.36 \pm 0.07$\,ms mean E-stop latency and $0.00\%$ critical violations ($>2$\,ms) across active E-stop scenarios ($n=25$ runs; 0/500 drops; $0.16 \pm 0.19$\,ms averaged over all 55 runs including zero-E-stop scenarios), while reducing slice reconfiguration churn by $62.2\%$ relative to a reactive Semantic-Only baseline ($0.0783 \to 0.0296$, Wilcoxon $p = 1.11\times 10^{-10}$). On CPU inference (Intel Core i7-12700H, WSL2), compute execution averages $3.12$\,ms mean ($5.86$\,ms P95; $4.12$--$8.12$\,ms when adding $1$--$5$\,ms modeled E2 round-trip delay), fitting within the 10\,ms--1\,s O-RAN Near-RT RIC operating range. Sensitivity sweeps ($a_{\min}\in[0.05,0.40]$ at 22 and 28\,dB blockage), prolonged telemetry outages (0--15\,s), and fleet scaling ($N=5$--$50$) explicitly characterize operational limits: $\Pi_{\mathcal{C}}$ guarantees a bandwidth share rather than unconditional latency under extreme physical-layer fading, and the LSTM contributes modestly compared to priority preemption and exact projection inside the current 0.5\,s loop.}\par
+\vspace{0.5em}
+\noindent\textbf{\sffamily Keywords}\quad \rev{Private 5G/B5G Networks $\cdot$ 28\,GHz mmWave $\cdot$ Digital Twin $\cdot$ Safe Reinforcement Learning $\cdot$ Header-Based Priority Classification $\cdot$ Network Slicing $\cdot$ Industrial Robots (AGV/AMR) $\cdot$ O-RAN Near-RT RIC $\cdot$ Exact KKT Projection}
+\end{quote}
+\vspace{0.5em}
+
+\section{Introduction}
+\subsection{General Description}
+Autonomous mobile robots (AMRs) and automated guided vehicles (AGVs) are gradually being introduced to replace the traditional mechanical conveyor systems in modern manufacturing facilities \cite{fallahi2026dt, saad2020vision}. Mobile robot fleets move parts in the automotive assembly line, in battery gigafactories and in the cleanroom, where they are used to supplement a human technician with high-definition vision cameras without the use of physical protective fences \cite{erel2026warehouse, letaief2019roadmap}.
+
+Physical mobility makes it impossible to use wired connections, and each trajectory, each sensor update, each cooperative maneuver and each emergency stop command must be sent on a wireless medium \cite{chaccour2022seven, uysal2022semantic}. For smart manufacturing, a wireless backbone has emerged as the preferred solution, which relies on a private cellular network built on millimetre-wave (mmWave) technology, \rev{operating here on 5G~NR numerology at 28\,GHz as a stepping stone toward future 6G industrial deployments \cite{chaccour2022seven, 3gpp38901}}. The deployments provide gigabit-per-second (Gbps) uplink throughput at nominal delays to the air-interface below a millisecond, meeting the nominal requirements for Ultra-Reliable Low-Latency Communication (URLLC) \cite{3gpp22104, 3gpp23501}.
+
+On the other hand, however, dense robot fleet operation on mmWave wireless links shows significant protocol and physical-level vulnerabilities \cite{defaria2026rrm, kondratyeva2022blockage}. \rev{Narrow directional propagation at 28\,GHz is associated with high path loss \cite{kondratyeva2022blockage}.} The received signal strength is often severely degraded by metallic objects, such as automated gantry cranes, forklift assemblies and steel inventory racks which typically block line of sight (LOS) paths causing sudden drops of 20 to 30\,dB. At the same time, bursts of synchronized data are generated by factory processes. However, in the case of many AMRs operating in a narrow aisle or simultaneously uploading camera frames from 4K cameras, local wireless links experience abrupt queue growth, beam misalignment and radio resource starvation.
+
+\subsection{Problem Statement in Detail}
+\rev{In examining Open Radio Access Network (O-RAN) slicing controllers and Near-Real-Time RAN Intelligent Controller (Near-RT RIC) designs \cite{oran_wg1, polese2023oran},} we identified three structural bottlenecks that uniformly impact robotic fleet operations:
+
+\textbf{1. Reactive Hysteresis Lag:} The current slicing schedulers store the sliding window average of the link quality and redistribute the Physical Resource Blocks (PRBs) only when the packet delay or packet loss rate is above a \rev{preset} alarm threshold, which is called Reactive Hysteresis Lag \cite{qazzaz2026oreo, yungaicela2026rslaq}. \rev{When a robot operates in shared aisles alongside humans, reacting only after queue congestion forms creates safety risk. Although O-RAN specifies the Near-RT RIC control loop for a 10\,ms to 1\,s operating range \cite{oran_wg1, polese2023oran}, higher-layer slice reconfiguration intervals (e.g., 50\,ms to 500\,ms) are orders of magnitude slower than millisecond-scale packet deadlines. Therefore, E-stop frames cannot rely solely on slice-level reconfiguration; they require decoupled sub-millisecond data-plane preemption combined with proactive bandwidth reservation to prevent keep-alive timeouts and protective mechanical braking under ISO~3691-4 and IEC~61508 functional safety practices \cite{iso3691_4, iec61508}. Note that ISO~3691-4:2023 governs driverless-truck safety behavior rather than prescribing a 2.0\,ms wireless delay figure; the 1--2\,ms motion-control transfer interval targets referenced in this paper originate from 3GPP TS~22.104 \cite{3gpp22104}, while standardized 5QI-82/83 (10\,ms PDB) and 5QI-85 (5\,ms PDB) define baseline cellular URLLC delay budgets \cite{3gpp23501}.}
+
+\textbf{2. \rev{Context-Blindness in Generic Radio Bearers:}} Cellular protocol stacks run on packets essentially as byte streams over generic data bearers \cite{uysal2022semantic}. The incoming packets are treated uniformly by the schedulers and processed in FIFO or round robin fashion in a generic bearer. A \rev{128-byte emergency stop (E-stop) or 256-byte navigation packet} can queue behind a 64\,KB video segment or multi-megabyte LiDAR frame \cite{chen2026slot, yoon2026mamba}. \rev{Although 3GPP 5G~NR already provides standardized QoS differentiation via 5QI-mapped QoS flows, Logical Channel Prioritization (LCP), mini-slot preemption, and configured grants \cite{3gpp23501}, static 5QI tags depend on correctly populated upper-layer markings. When legacy or context-dependent robot messages (such as routine navigation packets issued near an unexpected obstacle) carry default QoS flags, pure rule-based 5QI lookup cannot escalate priority dynamically without inspecting lightweight kinematic metadata. This motivates our comparison against a strict 3GPP 5QI Priority + Preemption baseline in Section~\ref{sec:results}.}
+
+\textbf{3. Allocation Thrashing in Unconstrained RL:} Most recent works that involve DRL for network slicing view the problem as an unconstrained continuous optimization problem \cite{monaco2026crown, ali2025ntn}. This setup will typically yield policies that have volatility (flapping) that alternate between subsequent control cycles. This is because of the quick changing of slices, which puts a lot of control signaling onto the O-RAN E2 interface. More critically, unconstrained exploratory policies can not ensure deterministic bandwidth reservations \cite{iec61508} where bandwidth is under-reserved during learning phases for mission critical slices.
+
+This problem can be formulated mathematically as follows: Consider a private \rev{28\,GHz gNodeB} serving a fleet of $N$ industrial AMRs, $\mathcal{R} = \{r_1, r_2, \dots, r_N\}$. The total available \rev{link capacity ($R_{\max}$)} is divided across $K$ slices or robot shares ($\mathcal{K} = \{\text{URLLC}, \text{eMBB}, \text{mMTC}\}$ at slice level, or per-robot shares $R_i(t) = a_i(t) R_{\max}$). At each discrete decision epoch $t$, the slice allocation vector is defined as $\mathbf{a}(t) = [a_1(t), a_2(t), \dots, a_K(t)]^T \in \mathbb{R}^K$, residing on the probability simplex $\sum_{k=1}^K a_k(t) \le 1$ with $a_k(t) \ge 0, \forall k$. The industrial traffic created by each robot $r_i$ has an inherent \rev{priority} urgency weight in the interval $[0, 1]$ denoted $w_i(t)$ that can be interpreted as indicating life-critical E-stop alerts ($w_i(t)$ close to 1) or routine diagnostic telemetry ($w_i(t)$ close to 0).
+
+Let the observable network state vector at epoch $t$ be:
+\begin{equation}
+S(t) = \big[ L(t), J(t), P_l(t), U(t) \big]^T,
+\label{eq:state_vector}
+\end{equation}
+where $L(t)$ represents mean end-to-end latency, $J(t)$ denotes packet jitter, $P_l(t)$ is packet loss ratio, and $U(t)$ is aggregate PRB utilization. The total radio capacity constraint is given by:
+\begin{equation}
+\sum_{i=1}^N R_i(t) \le R_{\max}.
+\label{eq:capacity_constraint}
+\end{equation}
+Existing reactive systems determine the slice reallocation action $\mathbf{a}(t)$ according to:
+\begin{equation}
+\mathbf{a}(t) =
+\begin{cases}
+f(S(t)), & \text{if } S(t) \ge \theta, \\
+\mathbf{a}(t-1), & \text{otherwise},
+\end{cases}
+\label{eq:existing_reactive}
+\end{equation}
+Because $\mathbf{a}(t)$ in Eq.~\eqref{eq:existing_reactive} is a discontinuous step function triggered solely after a physical threshold violation has occurred, conventional industrial systems exhibit zero lookahead anticipation.
+
+\subsection{Research Objectives}
+In order to overcome these limitations in an integrated and verifiable architecture this work develops and evaluates CogniNet-6G in relation to four specific objectives:
+\begin{itemize}
+    \item \textbf{Cyber-Physical State Tracking:} \rev{Develop a reproducible Python packet-level co-simulation coupling differential-drive AMR/AGV kinematics with a calibrated 3GPP TR~38.901 InF-SL 28\,GHz channel model \cite{3gpp38901}, monitoring Digital Twin estimation drift ($\mathcal{D}_{\text{DT}}$) and enabling drift-triggered safe fallback during prolonged telemetry outages.}
+    \item \textbf{Predictive \rev{and Priority-Aware} Ingress Handling:} \rev{Train a lightweight 2-layer unidirectional LSTM forecaster ($H = 2.0$\,s lookahead window, history depth $W = 10$) and a 3-layer MLP metadata priority classifier (8 input features, sub-millisecond per-packet CPU inference), benchmarked directly against rule-based 5QI lookup, logistic regression, and decision trees on both clean and context-dependent noisy headers.}
+    \item \textbf{Safe Edge Reinforcement Learning:} \rev{Deploy a PPO slicing agent guarded by an exact KKT Euclidean water-filling projection operator ($\Pi_{\mathcal{C}}$) onto the lower-bounded simplex, enforcing hard bandwidth reservations ($a_{\text{URLLC}} \ge a_{\min}$) rather than relying solely on soft reward penalties, and compare quantitatively against PPO-Only and PID-Lagrangian PPO baselines \cite{stooke2020pid}.}
+    \item \textbf{Industrial Stress Benchmarking \rev{and Scope Characterization}:} \rev{Evaluate across 11 operational scenarios (A--K), 8 distinct schedulers, and 5 random seeds (440 trials), supplemented by a retrained 11-condition ablation, $a_{\min}$ sensitivity sweeps at 22 and 28\,dB blockage, telemetry outage tests (0--15\,s), fleet scaling ($N=5$--$50$), and CPU execution-time profiling with modeled E2 round-trip latency.}
+\end{itemize}
+
+\subsection{Primary Contributions}
+This article's main findings are summarized as follows:
+\begin{enumerate}
+    \item \textbf{Closed-Loop Fleet Orchestration:} We integrate robot kinematics, mmWave channel propagation, neural forecasts and safe reinforcement learning within a single operational feedback loop, CogniNet-6G\rev{, explicitly decoupling the 0.5\,s slice-control epoch from sub-millisecond data-plane preemption.}
+    \item \textbf{Exact \rev{KKT Water-Filling} Safety Operator:} \rev{We correct the original proportional heuristic by deriving and verifying the exact Euclidean projection $\Pi_{\mathcal{C}}$ onto the lower-bounded probability simplex (both equality and inequality cases) via reduction to Duchi et al.\ \cite{duchi2008projection}. Across 10,000 random tests (300 SLSQP cross-checks), $\Pi_{\mathcal{C}}$ achieves $0.0$ L2 error vs.\ SLSQP in $70.4\,\mu$s mean runtime, whereas proportional scaling is suboptimal on $89.71\%$ of infeasible inputs. We state precisely that $\Pi_{\mathcal{C}}$ guarantees a bandwidth share rather than unconditional physical-layer latency under extreme fading.}
+    \item \textbf{\rev{Context-Aware Header Priority Classifier}:} \rev{We evaluate a 3-layer MLP (8$\to$32$\to$16$\to$4) against rule-based 5QI lookup, logistic regression, and depth-6 decision trees on 6,000 synthetic headers (4,200 train / 900 validation / 900 test). On cleanly separable headers, all four methods reach $100.0\%$. On noisy, context-dependent headers (30\% unflagged obstacle-proximity navigation events), rule-based 5QI drops to $69.9\%$ accuracy ($74.0\%$ critical recall), while the MLP achieves $98.0\%$ accuracy ($99.6\%$ critical recall) and a depth-6 decision tree achieves $99.2\%$ ($100.0\%$ recall).}
+    \item \textbf{\rev{Audited, Reproducible Co-Simulation Benchmark}:} \rev{Across 440 trials (11 scenarios, 8 schedulers, 5 seeds), CogniNet-6G delivers active E-stop frames in $0.36 \pm 0.07$\,ms with $0.00\%$ critical violations ($>2$\,ms; 0/500 drops), cutting reconfiguration churn by $62.2\%$ versus Semantic Only ($p = 1.11\times 10^{-10}$) and achieving lower mean latency than Static FIFO, Reactive, Prediction-Only, 5QI Preemption, PPO-Only, and Lagrangian PPO (all $p \le 0.047$). We transparently report legacy code bugs corrected during revision, backbone saturation limits ($N=15$--$50$), and the modest marginal role of the LSTM inside the 0.5\,s control loop.}
+\end{enumerate}
+
+\subsection{Paper Organization}
+The rest of the article is structured as follows: Section~2 provides a review of the recent research on digital \rev{twins, priority-aware/semantic communications, mobile industrial wireless scheduling,} and network slicing, identifying the gaps from the existing research, which are summarized in Table~\ref{tab:lit_comparison}. Section~3 explains the mathematical flaws of reactive slicing, introduces the 10-module design of CogniNet-6G\rev{, derives the exact KKT water-filling projection theorem, formalizes the PPO reward and drift-triggered fallback logic, and discusses multi-cell handover behavior.} The experimental setup, scenario benchmarks\rev{, sensitivity sweeps, outage and scalability analyses, classifier comparisons, CPU timing profile,} and ablation experiments are discussed in Section~4. \rev{Section~5 discusses implementation insights, comparisons with contemporary schedulers, study limitations, future directions, and concise conclusions grounded strictly in the verified results.}
+
+\section{Literature Survey}
+For comparison, CogniNet-6G was analyzed based on investigations published from 2019 to 2026 in digital twins, goal-oriented semantic communication, \rev{mobile industrial wireless networks, proactive edge optimization,} reinforcement learning, and edge orchestration.
+
+\subsection{Categorization of Contemporary Literature}
+The existing research in the area usually addresses four related aspects:
+
+\subsubsection{Digital Twins in \rev{5G/6G} and Industrial Cyber-Physical Systems}
+Digital twins have been shown to be a viable model to \rev{represent} factory processes in software. Fallahi et al.\ \cite{fallahi2026dt} validated the effectiveness of proactive slice admission in a digital twin, but they did not take into account robot kinematics or packet priority metadata. Compared to centralized digital twin architectures, Rahmati and Rahmati \cite{rahmati2026federated} found that federated DTs reduced overhead for edge resource allocation, although they noted the overhead of periodic synchronization rounds. Erel-\"Oz\c{c}evik et al.\ \cite{erel2026warehouse} optimized automated guided vehicle (AGV) schedules in smart warehouses with a 6G twin framework, without modeling realistic physical mmWave shadowing.
+
+There are also other related research lines, such as collaborative 3D twins over sliced 5G links in remote fablabs \cite{komatsu2026fablab} and physics-informed models for robotic arm predictive maintenance \cite{aasa2026pdt}. Maintaining low synchronization drift between physical channels and digital twin state representations remains an open challenge \cite{pereira2026middleware, wang2022gnndt}. Distributed edge-layer synchronization middleware patterns were introduced by Silva Pereira et al.\ \cite{pereira2026middleware}, and Wang et al.\ \cite{wang2022gnndt} demonstrated how a graph neural network digital twin stabilizes network slicing management in industrial environments.
+
+\begin{revblock}
+Closely aligned with proactive uncertainty-aware edge orchestration, two recent studies warrant direct comparison. First, Shi et al.\ \cite{shi2025mec} studied proactive application deployment in mobile edge computing under \emph{imperfect} multi-dimensional predictions, explicitly coupling prediction errors with adaptive online optimization to prevent service degradation when forecasts drift. Whereas Shi et al.\ optimize discrete service-placement decisions at the MEC application layer under imperfect demand forecasts, CogniNet-6G acts at the radio-resource slicing layer and pairs an LSTM forecaster with an exact hard-constraint projection operator ($\Pi_{\mathcal{C}}$) and drift-triggered fallback so that forecast inaccuracy cannot starve safety-critical packets. Second, Yang et al.\ \cite{yang2024hdt} proposed dynamic human digital twin (HDT) deployment at the edge via a two-timescale accuracy-aware online optimization, balancing synchronization accuracy against communication/compute cost across slow and fast timescales. Our framework shares the two-timescale philosophy---slow 0.5\,s slice orchestration paired with sub-millisecond data-plane preemption---but focuses on closed-loop robotic fleet radio slicing with hard simplex feasibility guarantees and sustained-outage drift monitoring rather than human-twin placement.
+\end{revblock}
+
+\subsubsection{Semantic Communication and Goal-Oriented Networking}
+\rev{Semantic communication extends Weaver's information framework by prioritizing task meaning and data significance rather than raw bit transmission \cite{uysal2022semantic}.} Uysal et al.\ \cite{uysal2022semantic} formalized a data-significance perspective for networked cyber-physical systems, showing that urgency-aware filtering reduces control latency under bandwidth contention. To cut down the visual payload while maintaining object classification accuracy, \rev{Chen et al.\ \cite{chen2026slot}} proposed slot-attention mechanisms to select important semantic features from edge MIMO transmissions in smart factories.
+
+In addition, Yoon et al.\ \cite{yoon2026mamba} explored state-space (Mamba) sequence modeling for semantic fidelity in 6G communications. These works show how efficient semantic compression is in terms of bandwidth, but have not yet coupled lightweight header-derived urgency metrics directly to a live radio slicer and deterministic feasibility projection. \rev{We emphasize that CogniNet-6G performs \emph{header-based priority classification} rather than neural semantic encoding or feature compression (see Section~\ref{sec:discussion}).}
+
+\subsubsection{Reinforcement Learning for Network Slicing and O-RAN RRM}
+In dynamic radio resource allocation for 5G-Advanced and 6G networks, deep reinforcement learning (DRL) is a widely studied method \cite{defaria2026rrm, swetha2026limed}. Qazzaz et al.\ \cite{qazzaz2026oreo} presented OREO, an rApp/xApp model using an energy-saving PPO agent \cite{schulman2017ppo}, achieving stable policy convergence in continuous action spaces, without addressing robot safety prioritization.
+
+Yungaicela-Naula et al.\ \cite{yungaicela2026rslaq} proposed RSLAQ, an O-RAN QoS xApp using SLA penalties that achieves better adherence than reactive baselines. Monaco et al.\ \cite{monaco2026crown} used cross-attention DRL for radio resource control in CROWN. \rev{Safe reinforcement learning methods such as Constrained Policy Optimization (CPO) \cite{achiam2017cpo} and PID-Lagrangian PPO \cite{stooke2020pid} incorporate cost constraints directly into policy optimization.} The problem is, however, that soft-penalty and dual-multiplier DRL slicers can still transiently violate mission-critical slice allocations during exploration or abrupt environmental shifts. \rev{To test this directly, Section~\ref{sec:results} benchmarks CogniNet-6G against both PPO-Only (OREO-style) and PID-Lagrangian PPO baselines.}
+
+\subsubsection{Edge Intelligence, O-RAN Architectures, and Industrial Wireless Scheduling}
+Polese et al.\ \cite{polese2023oran} and Bonati et al.\ \cite{bonati2023openrangym} analyzed O-RAN Near-RT RIC microservices (xApps) and E2 interfaces, \rev{characterizing the standardized 10\,ms to 1\,s Near-RT control range \cite{oran_wg1}.} In Krishnamoorthy et al.\ \cite{krishnamoorthy2026fl}, federated learning was studied for dynamic resource allocation in 6G network slicing. Edge task offloading via DRL was discussed in Chakravarthy et al.\ \cite{chakravarthy2026edge}, and AI-driven digital-twin slicing over non-terrestrial networks in Ali and Arslan \cite{ali2025ntn}.
+
+\begin{revblock}
+Beyond cellular slicing, empirical studies in mobile and dense industrial wireless networks highlight physical-layer mobility and scalability constraints directly analogous to AMR fleets. Chen et al.\ \cite{chen2025lmlora} introduced LMLoRa to enhance link reliability for mobile LoRa deployments by compensating for motion-induced channel dynamics and SNR fluctuations. Likewise, Xu et al.\ \cite{xu2024lpwan} proposed imperfect-orthogonality aware scheduling for high scalability in LPWANs, demonstrating how contention and imperfect resource isolation degrade throughput as node density rises. While both studies target sub-GHz, low-power, wide-area industrial links rather than 28\,GHz cellular URLLC, their core observations reinforce two findings of our work: mobile industrial links demand continuous adaptation to shadowing/mobility, and fixed-capacity networks exhibit sharp scalability knees under dense fleets (quantified for CogniNet-6G across $N=5$--$50$ AMRs in Section~\ref{sec:results}).
+\end{revblock}
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\caption{\rev{Comparison of verified representative frameworks vs.\ CogniNet-6G. Only directly verifiable qualitative capabilities from each publication are listed; unstandardized or unreported loop-latency figures are marked ``NR'' (not reported in comparable units) rather than estimated.}}
+\label{tab:lit_comparison}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Framework / Reference} & \textbf{DT Sync} & \textbf{Wireless Focus} & \textbf{Forecaster} & \textbf{Priority / Sem.} & \textbf{Control Method} & \textbf{Safety Mech.} & \textbf{Loop Time} \\
+\midrule
+Fallahi et al.\ \cite{fallahi2026dt} & Yes & 6G Slicing & None & None & DRL & None & NR \\
+Rahmati \& Rahmati \cite{rahmati2026federated} & Yes & 6G Edge & None & None & Fed.\ Learning & None & NR \\
+Erel-\"Oz\c{c}evik et al.\ \cite{erel2026warehouse} & Yes & 6G Warehouse & None & None & Optimization & None & NR \\
+Wang et al.\ \cite{wang2022gnndt} & Yes & 5G Slicing & GNN DT & None & Graph-DT & None & NR \\
+\rev{Shi et al.\ \cite{shi2025mec}} & \rev{No} & \rev{MEC / Edge} & \rev{Imperf.\ Pred.} & \rev{Task QoS} & \rev{Adaptive Opt.} & \rev{Robustness} & \rev{NR} \\
+\rev{Yang et al.\ \cite{yang2024hdt}} & \rev{Yes (HDT)} & \rev{Edge / Wireless} & \rev{Two-timescale} & \rev{Acc.-aware} & \rev{Online Opt.} & \rev{Acc.\ bound} & \rev{NR} \\
+\rev{Chen et al.\ \cite{chen2025lmlora}} & \rev{No} & \rev{Mobile LoRa} & \rev{Link est.} & \rev{None} & \rev{Link adapt.} & \rev{None} & \rev{NR} \\
+\rev{Xu et al.\ \cite{xu2024lpwan}} & \rev{No} & \rev{Dense LPWAN} & \rev{None} & \rev{None} & \rev{Orth.\ Sched.} & \rev{None} & \rev{NR} \\
+Qazzaz et al.\ (OREO) \cite{qazzaz2026oreo} & No & O-RAN 6G & None & None & PPO xApp & None & NR \\
+Yungaicela et al.\ (RSLAQ) \cite{yungaicela2026rslaq} & No & O-RAN 6G & None & None & DRL xApp & Soft penalty & NR \\
+Monaco et al.\ (CROWN) \cite{monaco2026crown} & No & O-RAN & None & None & Cross-Attn DRL & None & NR \\
+Chen et al.\ \cite{chen2026slot} & No & 6G MIMO & None & Slot Attention & Coding/TX & None & NR \\
+\textbf{CogniNet-6G (Proposed)} & \textbf{Yes} & \textbf{28\,GHz InF-SL} & \textbf{LSTM ($2.0$\,s)} & \textbf{MLP (4-tier)} & \textbf{PPO + Preempt} & \textbf{Exact KKT $\Pi_{\mathcal{C}}$} & \textbf{\rev{3.12\,ms CPU*}} \\
+\bottomrule
+\end{tabular}}
+\\[2pt]{\scriptsize *Compute loop mean on i7-12700H CPU excluding E2 transport ($5.86$\,ms P95; $4.12$--$8.12$\,ms with modeled $1$--$5$\,ms E2 RTT). Evaluated in Python packet-level co-simulation.}
+\end{table*}
+
+\subsection{Identified Research Gaps}
+Table~\ref{tab:lit_comparison} compares selected frameworks with CogniNet-6G. A review of the literature and the practical requirements of industrial robot fleets brings forth a number of deficiencies:
+\begin{enumerate}
+    \item \textbf{Isolated Pairwise Integration:} Most studies focus on combining at most two concepts---digital twins with RL, RL with O-RAN, or semantic coding with physical MIMO. Few frameworks integrate kinematics-aware twin state tracking, traffic forecasting, header-based priority preemption, and exact hard-constraint projection in a single feedback loop.
+    \item \textbf{Absence of Physical Robotic Context:} Schedulers often rely solely on low-level RF indicators (RSRP, CQI, buffer depths) without awareness of robot state (e.g., E-stop or obstacle proximity).
+    \item \textbf{Detached \rev{Priority} Signals:} Visual semantic-compression methods focus on deep feature encoding and rarely couple packet urgency weights directly to live radio slicing schedulers.
+    \item \textbf{Siloed Forecasting and Allocation:} Forecasting and resource allocation are usually carried out through separate pipelines, and forecast uncertainty or twin drift is rarely guarded by fallback logic.
+    \item \textbf{Passive Digital Twin Architectures:} Factory twins are frequently used as monitoring dashboards rather than active closed-loop state stores.
+    \item \textbf{Weak Baselines and Missing Constraint Tests:} Prior DRL slicers rarely compare simultaneously against 3GPP 5QI preemption \cite{3gpp23501}, PID-Lagrangian PPO \cite{stooke2020pid}, and heuristic vs.\ exact simplex projections across fleet-scaling knees.
+    \item \textbf{Omission of Tail Metrics and Churn:} Average latency is often reported alone, omitting P95/P99 tail delays, slice reconfiguration thrashing, and physical-layer blockage sensitivity ($a_{\min}$).
+    \item \textbf{Neglect of Near-RT Execution Constraints:} Heavy deep learning models may exceed the lower edge (10\,ms) of the O-RAN Near-RT RIC operating envelope \cite{oran_wg1} once E2 signaling latency is included.
+\end{enumerate}
+
+\section{Methods}
+\subsection{Detailed Explanation of the Existing Model}
+Conventional private cellular slice management in industrial plants relies on static allocations, proportional-fair scheduling, or reactive hysteresis threshold changes in the base station MAC layer \cite{qazzaz2026oreo, yungaicela2026rslaq}. Suppose $C_{\text{tot}}$ represents total cell capacity. Conventional controllers track an exponential moving average of queue depth $Q_k(t)$ and channel quality $\text{CQI}_i(t)$ over monitoring window $T_{\text{mon}}$ (typically 50--500\,ms in non-preemptive slice-level loops).
+
+\subsubsection{Theoretical Failure Analysis of the Existing Model}
+In the mmWave propagation setting with a high frequency in a factory environment, the dynamics of the obstacles are modeled with abrupt line-of-sight blockages. If there is a blockage at time $t_b$, the received power decreases abruptly as follows:
+\begin{equation}
+P_{\text{rx}}(t) = P_{\text{tx}} + G_{\text{tx}} + G_{\text{rx}} - \text{PL}(d_{\text{3D}}) - \chi_{\text{shadow}} - \chi_{\text{block}} \cdot \mathbb{I}(t \ge t_b),
+\label{eq:received_power}
+\end{equation}
+\rev{where $\text{PL}(d_{\text{3D}}) = 32.4 + 20\log_{10}(f_c) + 31.9\log_{10}(d_{\text{3D}})$ is the 3GPP TR~38.901 InF-SL path loss at $f_c = 28$\,GHz \cite{3gpp38901}, $\chi_{\text{shadow}} \sim \mathcal{N}(0, 2.5^2)$\,dB is log-normal shadowing, and $\chi_{\text{block}} \sim \max(0, \mathcal{N}(\mu_b, 3^2))$\,dB represents dynamic metallic blockage ($\mu_b = 22$\,dB nominal, swept to $28$\,dB for stress testing).} The effective signal-to-noise ratio (SNR) drops sharply, reducing achievable rate:
+\begin{equation}
+C_k(t) = B_k \cdot \log_2\big(1 + \text{SNR}_k(t)\big).
+\label{eq:channel_capacity}
+\end{equation}
+Because reactive schedulers update allocations only after delay breaches threshold $\theta$, the queue experiences transient build-up:
+\begin{equation}
+Q_k(t) = \max\big(0, Q_k(t-1) + \lambda_k(t) \cdot \Delta t - C_k(t) \cdot \Delta t\big).
+\label{eq:queue_dynamics}
+\end{equation}
+The reaction lag $\tau_{\text{react}} = T_{\text{mon}} + T_{\text{opt}} + T_{\text{act}}$ produces an unbuffered delay that violates URLLC latency targets under FIFO buffering:
+\begin{equation}
+L_{\text{e2e}}(t) = D_{\text{prop}} + D_{\text{trans}} + \frac{Q_k(t)}{C_k(t)} > D_{\max}.
+\label{eq:latency_violation}
+\end{equation}
+
+\subsection{Proposed Architecture and Dual-Timescale Operation}
+\begin{revblock}
+To eliminate ambiguity regarding how a $\Delta t = 0.5$\,s control loop achieves sub-millisecond E-stop delivery, CogniNet-6G operates explicitly across \textbf{two decoupled timescales}:
+\begin{itemize}
+    \item \textbf{Slow Control Plane ($\Delta t = 0.5$\,s epoch, O-RAN Near-RT RIC range 10\,ms--1\,s \cite{oran_wg1}):} Ingests fleet telemetry, synchronizes the Digital Twin state and drift metric $\mathcal{D}_{\text{DT}}$, runs 2.0\,s LSTM forecasting, computes per-robot bandwidth shares via PPO, and applies the exact KKT projection $\Pi_{\mathcal{C}}$ to enforce minimum URLLC bandwidth reservations ($a_{\text{URLLC}} \ge a_{\min}$).
+    \item \textbf{Fast Data Plane (sub-millisecond, per-slot preemption at 60\,kHz SCS, $\mu = 2$):} Applies MLP-assigned packet priority weights inside each robot's MAC/RLC transmit queue so that Tier-1 E-stop packets ($128$\,bytes) preempt in-flight eMBB/video bursts, incurring at most one residual slot preemption wait ($0.125$\,ms) plus indoor propagation ($\sim 0.12$--$0.15$\,ms) and serialization ($\sim 0.05$--$0.25$\,ms), plus $+0.50$\,ms if one HARQ retransmission is triggered.
+\end{itemize}
+This separation explains why E-stop data-plane latency ($0.36$\,ms active mean) is distinct from, and not directly comparable to, the Near-RT RIC compute envelope ($3.12$\,ms CPU mean excluding E2 delay).
+\end{revblock}
+
+CogniNet-6G comprises 10 modular components (Fig.~\ref{fig:arch_flow}):
+\begin{itemize}
+    \item \textbf{Module 1 (Robot Swarm Kinematics):} \rev{Python differential-drive kinematic simulator modeling $N=5$--$50$ AMRs/AGVs on a $100\,\text{m} \times 80\,\text{m}$ factory floor ($v_{\max} = 1.2$\,m/s for AMRs, $0.8$\,m/s for AGVs, 8-waypoint loop, battery drain, and E-stop state halting).}
+    \item \textbf{Module 2 (\rev{28\,GHz 3GPP TR~38.901 InF-SL Channel Model}):} \rev{Calibrated Python packet-level discrete-interval simulator implementing 3GPP InF-SL path loss, $P_{\text{tx}}=30$\,dBm, $G_{\text{tx}}=12$\,dBi, $G_{\text{rx}}=6$\,dBi, $B=100$\,MHz, noise figure $7$\,dB ($N_0 = -87$\,dBm), dynamic metallic blockage ($22$--$28$\,dB), discrete MCS-efficiency/BLER mapping with 1 HARQ retransmission, and zero artificial latency clamping. (A standalone ns-3 topology stub, \texttt{sim/ns3/industrial\_private\_6g.cc}, is included in the repository as an architectural reference, but all benchmark results come from the reproducible Python engine.)}
+    \item \textbf{Module 3 (\rev{Telemetry Ingestion \& Outlier Filtering}):} \rev{In-memory packet-level and kinematic snapshot extraction at $\Delta t = 0.5$\,s epochs, coupled with 5-sample Hampel MAD despiking and missing-sample/outage flagging ($0.20$\,ms CPU mean).}
+    \item \textbf{Module 4 (Digital Twin Synchronizer \& \rev{Drift Monitor}):} Maintains rolling state history ($W = 10$ epochs, $5.0$\,s), records pre/post-action transitions, computes normalized drift $\mathcal{D}_{\text{DT}}$, and activates static safety fallback if $\mathcal{D}_{\text{DT}} > \tau_{\text{drift}}$ ($\tau_{\text{drift}} = 0.15$).
+    \item \textbf{Module 5 (\rev{Unidirectional 2-Layer} LSTM QoS Forecaster):} \rev{2-layer unidirectional LSTM (\texttt{bidirectional=\allowbreak False}, 64 hidden units, dropout $0.1$) forecasting $\hat{S}(t+\Delta) = [\hat{L}, \hat{J}, \hat{P}_l, \hat{U}]$ at $\Delta = 2.0$\,s ($4$ steps ahead).}
+    \item \textbf{Module 6 (\rev{Header-Based} Priority Ingress Classifier):} \rev{3-layer MLP ($8 \to 32 \to 16 \to 4$ with LayerNorm, ReLU, Softmax) mapping 8 packet-header/context features to continuous priority weight $w_i(t) = \sum_{c=1}^4 p_c \cdot v_c$, with class scalars $[0.95, 0.75, 0.50, 0.15]$.}
+    \item \textbf{Module 7 (Cyber-Physical State Vector Constructor):} \rev{Concatenates current state $S(t) \in \mathbb{R}^4$, forecast $\hat{S}(t+\Delta) \in \mathbb{R}^4$, per-robot weights $\{w_i(t)\} \in \mathbb{R}^N$, previous normalized actions $\mathbf{a}(t-1)/R_{\max} \in \mathbb{R}^N$, and normalized time step $t/T_{\max} \in \mathbb{R}$, yielding $\mathbf{x}(t) \in \mathbb{R}^{2N+9}$ ($29$-D for $N=10$).}
+    \item \textbf{Module 8 (PPO Slicing Engine):} Actor-critic PPO agent (two 64-unit hidden layers, softmax output to simplex) proposing candidate bandwidth vector $\tilde{\mathbf{a}}(t)$.
+    \item \textbf{Module 9 (\rev{Exact KKT Water-Filling} Safety Operator $\Pi_{\mathcal{C}}$):} Solves exact Euclidean projection onto the lower-bounded simplex, enforcing $a_{\text{URLLC}} \ge a_{\min}$ for safety-critical robots.
+    \item \textbf{Module 10 (\rev{Actuation \& Data-Plane Priority Queue}):} Applies projected bandwidth quotas to the simulated gNodeB MAC scheduler, enforces sub-millisecond priority preemption, and logs post-action state $S(t+1)$ and reward $r(t)$ back to Module~4.
+\end{itemize}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures_rev/rev_fig1_architecture.png}
+\caption{\rev{Revised 10-module CogniNet-6G closed-loop architecture matching the exact evaluated implementation: Python kinematic fleet (M1), calibrated 28\,GHz 3GPP TR~38.901 InF-SL channel model (M2), Hampel telemetry ingestion (M3), Digital Twin synchronizer with drift fallback (M4), 2-layer unidirectional LSTM forecaster (M5), 8-feature 3-layer MLP priority classifier (M6), $29$-D state constructor (M7), PPO slicing policy (M8), exact KKT water-filling projection $\Pi_{\mathcal{C}}$ (M9), and data-plane priority queue actuation (M10). All orthogonal arrows avoid box overlap; CPU loop timing excludes external E2 transport.}}
+\label{fig:arch_flow}
+\end{figure*}
+
+\subsubsection{Exact KKT Formulation of the Safety Projection Operator \texorpdfstring{$\Pi_{\mathcal{C}}$}{Pi\_C}}
+\begin{revblock}
+Let $\tilde{\mathbf{a}}(t) \in \mathbb{R}^K$ be the candidate allocation vector proposed by PPO, and let $\mathbf{b} \in \mathbb{R}_{\ge 0}^K$ denote the per-component safety lower bounds ($b_u = a_{\min}$ for the URLLC slice or each active critical robot $u$, and $b_k = 0$ otherwise), assuming $\sum_{k=1}^K b_k \le 1$ (if infeasible, $\mathbf{b}$ is normalized to $\sum_k b_k = 1$). We consider both the equality simplex $\mathcal{C}_{=} = \{\mathbf{a}\in\mathbb{R}^K : \sum_{k=1}^K a_k = 1,\; a_k \ge b_k\ \forall k\}$ and the inequality simplex $\mathcal{C}_{\le} = \{\mathbf{a}\in\mathbb{R}^K : \sum_{k=1}^K a_k \le 1,\; a_k \ge b_k\ \forall k\}$. The Euclidean projection solves the strictly convex quadratic program:
+\begin{equation}
+\mathbf{a}^*(t) = \Pi_{\mathcal{C}}\big(\tilde{\mathbf{a}}(t)\big) = \arg\min_{\mathbf{a} \in \mathcal{C}} \frac{1}{2} \|\mathbf{a} - \tilde{\mathbf{a}}(t)\|_2^2.
+\label{eq:projection_opt}
+\end{equation}
+
+\begin{theorem}[Exact KKT Water-Filling Projection onto the Lower-Bounded Simplex]
+Define the shifted vector $\mathbf{z} = \tilde{\mathbf{a}} - \mathbf{b}$ and residual budget $R = 1 - \sum_{k=1}^K b_k \ge 0$.
+\begin{enumerate}
+    \item \textbf{Inequality simplex ($\mathcal{C}_{\le}$):} Let $\mathbf{a}_{\mathrm{box}} = \max(\tilde{\mathbf{a}}, \mathbf{b})$ element-wise. If $\sum_{k=1}^K a_{\mathrm{box},k} \le 1$, then the unique global minimizer is $\mathbf{a}^* = \mathbf{a}_{\mathrm{box}}$ (simplex budget constraint inactive, $\nu^* = 0$).
+    \item \textbf{Equality simplex ($\mathcal{C}_{=}$) or active inequality ($\sum_k a_{\mathrm{box},k} > 1$):} Sort $\mathbf{z}$ in descending order $z_{(1)} \ge z_{(2)} \ge \dots \ge z_{(K)}$ and define
+    \begin{equation}
+    \rho = \max\left\{ j \in \{1,\dots,K\} \;\middle|\; z_{(j)} - \frac{1}{j}\left(\sum_{m=1}^j z_{(m)} - R\right) > 0 \right\}, \qquad
+    \nu^* = \frac{1}{\rho}\left(\sum_{m=1}^\rho z_{(m)} - R\right).
+    \label{eq:kkt_waterfill}
+    \end{equation}
+    Then the unique global minimizer is given in closed form by $O(K\log K)$ water-filling (constant shift with clipping at the lower bounds):
+    \begin{equation}
+    a_k^* = b_k + \max\!\big(z_k - \nu^*,\; 0\big), \qquad \forall k \in \{1,\dots,K\}.
+    \label{eq:kkt_solution}
+    \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Substitute $\mathbf{y} = \mathbf{a} - \mathbf{b}$ so that $\mathbf{a} \in \mathcal{C}_{=}$ iff $\mathbf{y} \ge \mathbf{0}$ and $\sum_k y_k = R$, and $\|\mathbf{a}-\tilde{\mathbf{a}}\|_2^2 = \|\mathbf{y}-\mathbf{z}\|_2^2$. For $\mathcal{C}_{\le}$, the Lagrangian is
+\begin{equation}
+\mathcal{L}(\mathbf{y}, \nu, \boldsymbol{\mu}) = \frac{1}{2}\sum_{k=1}^K (y_k - z_k)^2 + \nu\left(\sum_{k=1}^K y_k - R\right) - \sum_{k=1}^K \mu_k y_k,
+\label{eq:lagrangian_kkt}
+\end{equation}
+with $\nu \ge 0$ ($\nu \in \mathbb{R}$ for $\mathcal{C}_{=}$) and $\mu_k \ge 0$. Stationarity requires $y_k^* - z_k + \nu^* - \mu_k^* = 0$. By complementary slackness ($\mu_k^* y_k^* = 0$): if $y_k^* > 0$ then $\mu_k^* = 0$ and $y_k^* = z_k - \nu^*$; if $y_k^* = 0$ then $\mu_k^* = \nu^* - z_k \ge 0$, i.e., $z_k \le \nu^*$. Combining both yields $y_k^* = \max(z_k - \nu^*, 0)$. When $\sum_k \max(z_k,0) \le R$ in $\mathcal{C}_{\le}$, $\nu^* = 0$ satisfies all KKT conditions, proving Case~1 ($\mathbf{a}^* = \max(\tilde{\mathbf{a}}, \mathbf{b})$). Otherwise, strict feasibility holds and $\sum_{k=1}^K \max(z_k - \nu^*, 0) = R$. Because the support $S(\nu^*) = \{k : z_k > \nu^*\}$ consists of the top $\rho$ sorted entries (cf.\ Duchi et al.\ \cite{duchi2008projection}), summing over $j=1,\dots,\rho$ gives $\sum_{m=1}^\rho (z_{(m)} - \nu^*) = R$, uniquely yielding Eq.~\eqref{eq:kkt_waterfill} and Eq.~\eqref{eq:kkt_solution}. Strict convexity of $\frac{1}{2}\|\mathbf{y}-\mathbf{z}\|_2^2$ on a nonempty closed convex set guarantees global uniqueness. Note that the earlier proportional renormalization $a_k = \tilde{a}_k(1-a_{\min})/(1-\tilde{a}_{\text{URLLC}})$ scales non-URLLC entries multiplicatively rather than subtracting the uniform multiplier $\nu^*$, and is therefore \emph{not} Euclidean optimal in general.
+\end{proof}
+
+\begin{remark}[Worked Counterexample and Exact Scope of Guarantee]
+For $\tilde{\mathbf{a}} = [0.05, 0.75, 0.20]$ and $\mathbf{b} = [0.20, 0, 0]$ on $\mathcal{C}_{=}$: Exact KKT gives $\mathbf{a}^*_{\mathrm{KKT}} = [0.2000, 0.6750, 0.1250]$ ($\|\mathbf{a}^*-\tilde{\mathbf{a}}\|_2 = 0.183712$, equal shift $\nu^* = 0.075$ on components 2 and 3), whereas proportional scaling gives $[0.2000, 0.6316, 0.1684]$ (distance $0.193703$, strictly suboptimal). Critically, $\Pi_{\mathcal{C}}$ guarantees a \emph{deterministic bandwidth share} $a_u^*(t) \ge a_{\min}$ at every control epoch---it does \emph{not} analytically guarantee zero packet loss or $<2.0$\,ms latency under arbitrarily severe physical-layer shadowing (e.g., 28\,dB fades), where even $a_{\min}=0.20$ can suffer channel BLER drops. This distinction is demonstrated empirically in Section~\ref{sec:results_amin}.
+\end{remark}
+\end{revblock}
+
+\subsubsection{Formal PPO Reward Function and Training Setup}
+\begin{revblock}
+To ensure full reproducibility, the exact multi-objective reward implemented in \texttt{cogninet/scheduler/reward.py} and used for all PPO agents is:
+\begin{equation}
+r(t) = -\alpha \min\!\left(2, \frac{L(t)}{L_{\mathrm{ref}}}\right) - \beta P_l(t) + \eta\,\mathbb{I}[\mathrm{SLA}(t)] + \zeta U(t) - \lambda_{\mathrm{reconfig}}\min\!\left(1, \frac{\|\mathbf{a}(t)-\mathbf{a}(t-1)\|_1}{2R_{\max}}\right),
+\label{eq:ppo_reward}
+\end{equation}
+with default weights $\alpha = 0.35$, $\beta = 0.25$, $\eta = 0.20$, $\zeta = 0.10$, $\lambda_{\mathrm{reconfig}} = 0.10$, and $L_{\mathrm{ref}} = 100.0$\,ms. The indicator $\mathbb{I}[\mathrm{SLA}(t)] = 1$ iff mean latency satisfies $L(t) \le 45.0$\,ms and loss ratio $P_l(t) \le 0.05$. PPO uses clipped surrogate objective $\varepsilon = 0.2$, discount $\gamma = 0.99$, GAE $\lambda_{\mathrm{GAE}} = 0.95$, entropy coefficient $0.01$, rollout batch $n_{\mathrm{steps}} = 600$ (minibatch size $60$), and two 64-unit MLP hidden layers. The PID-Lagrangian PPO baseline \cite{stooke2020pid} augments $r(t)$ with an adaptive dual penalty $-\lambda_{\mathrm{dual}}(t)\,c(t)$ where $c(t) = \mathbb{I}[\text{crit.\ viol.\ } > 0]$ is updated after each rollout via proportional-integral-derivative feedback.
+\end{revblock}
+
+\begin{algorithm}[t]
+\caption{CogniNet-6G Closed-Loop Orchestration \rev{(Dual-Timescale Execution)}}
+\label{alg:cogninet}
+\small
+\begin{algorithmic}[1]
+\Require Control epoch $\Delta t = 0.5$\,s, lookahead $\Delta = 2.0$\,s, forecaster $g_\theta$ (2-layer LSTM), classifier $h_\phi$ (3-layer MLP), PPO policy $\pi_\psi$, safety bound $a_{\min}$ (default $0.20$), drift threshold $\tau_{\mathrm{drift}} = 0.15$.
+\Ensure Safe per-robot/slice allocation vector $\mathbf{a}^*(t)$.
+\State Initialize Digital Twin state $S(0)$ and history buffer $\mathbf{X}_0$ ($W=10$).
+\For{each control epoch $t = 0, 1, 2, \dots$}
+    \State Ingest telemetry via Module~3; apply 5-sample Hampel MAD filter; flag missing samples.
+    \State Compute twin drift $\mathcal{D}_{\mathrm{DT}}(t) = \frac{1}{4}\|S_{\mathrm{norm}}(t) - \hat{S}_{\mathrm{DT}}(t)\|_1$ and update $\mathbf{X}_t$.
+    \For{each ingress packet $m_i(t)$}
+        \State Score priority weight $w_i(t) = h_\phi(m_i(t))$ via Module~6 (sub-ms data-plane tag).
+    \EndFor
+    \If{$\mathcal{D}_{\mathrm{DT}}(t) > \tau_{\mathrm{drift}}$} \Comment{\rev{Drift-Triggered Safe Fallback (Section~\ref{sec:fallback})}}
+        \State Disable forecast-driven PPO; set $\mathbf{a}^*(t)$ to static safety-oriented shares ($\ge a_{\min}$ for critical robots).
+    \Else
+        \State Forecast $\hat{S}(t+\Delta) = g_\theta(\mathbf{X}_t)$ via Module~5; assemble $\mathbf{x}(t) \in \mathbb{R}^{2N+9}$ via Module~7.
+        \State Sample candidate allocation $\tilde{\mathbf{a}}(t) \sim \pi_\psi(\mathbf{x}(t))$ via Module~8.
+        \State Compute $\mathbf{a}^*(t) = \Pi_{\mathcal{C}}(\tilde{\mathbf{a}}(t))$ via exact KKT water-filling (Eqs.~\eqref{eq:kkt_waterfill}--\eqref{eq:kkt_solution}, Module~9).
+    \EndIf
+    \State Actuate $\mathbf{a}^*(t)$ on MAC scheduler; serve packets via sub-ms priority preemption ($0.125$\,ms residual wait).
+    \State Measure post-action state $S(t+1)$ and compute reward $r(t)$ (Eq.~\eqref{eq:ppo_reward}); update twin $S(t) \leftarrow S(t+1)$.
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Sustained Outage Handling and Drift-Triggered Fallback Logic}
+\label{sec:fallback}
+\begin{revblock}
+During prolonged telemetry outages (e.g., loss of robot pose or CQI reports exceeding several control epochs), linear interpolation cannot recover abrupt channel fades, causing the twin estimate $\hat{S}_{\mathrm{DT}}(t)$ to diverge from true physical state $S_{\mathrm{phys}}(t)$. To prevent stale inputs from misleading the LSTM and PPO policy, Module~4 tracks the normalized twin drift $\mathcal{D}_{\mathrm{DT}}(t)$ at every epoch. Whenever $\mathcal{D}_{\mathrm{DT}}(t) > \tau_{\mathrm{drift}}$ ($\tau_{\mathrm{drift}} = 0.15$), the controller executes a deterministic fallback: (i)~forecast-driven PPO actuation is suspended, (ii)~slice quotas revert to a static safety-oriented split reserving at least $a_{\min}$ for last-known critical robots and dividing the remainder uniformly, and (iii)~data-plane priority preemption remains active so newly arriving E-stop packets still bypass eMBB queues. Section~\ref{sec:results_outage} quantifies this mechanism over 0--15\,s outages.
+\end{revblock}
+
+\subsubsection{Qualitative Analysis of Multi-Cell Campus Handover Extension}
+\label{sec:multicell}
+\begin{revblock}
+Because all experiments in this study use a single-cell gNodeB ($100\,\text{m}\times 80\,\text{m}$ shop floor), extending CogniNet-6G to multi-cell industrial campuses requires analyzing how handover events affect each module:
+\begin{itemize}
+    \item \textbf{Modules 1--3 (Kinematics, Channel, Telemetry):} Cell-edge handovers introduce 10--50\,ms interruption windows (or conditional-handover RACH delays) and temporary missing CQI/pose reports, triggering Hampel outlier flags and increasing $\mathcal{D}_{\mathrm{DT}}$.
+    \item \textbf{Module 4 (Digital Twin Synchronizer):} A centralized or Xn-synchronized campus twin is required so rolling history buffers $\mathbf{X}_t$ migrate seamlessly across gNodeBs; otherwise each target cell starts with a cold buffer ($W=1$), forcing fallback mode until $W$ refills.
+    \item \textbf{Module 5 (LSTM Forecaster):} Traffic patterns shift discontinuously when an AMR enters or exits a cell, degrading single-cell LSTM forecasts unless conditioned on neighboring-cell load and handover trajectory features (e.g., via graph/spatio-temporal encoders or federated updates).
+    \item \textbf{Module 6 (MLP Priority Classifier):} Operates per-packet on header/kinematic features and is stateless across cells; priority tags should be carried inside QoS Flow Identifiers (QFIs) or PDCP/XN headers so preemptive urgency persists across target-cell admission.
+    \item \textbf{Modules 8--9 (PPO \& Exact KKT Projection):} Per-cell PPO policies must coordinate via an inter-cell non-RT/near-RT RIC layer to avoid ping-pong oscillation; meanwhile, $\Pi_{\mathcal{C}}$ generalizes trivially to multi-cell constraints if the target gNodeB performs admission control ensuring $\sum_{u \in \mathcal{U}_{\mathrm{crit}}(g)} a_{u,\min} \le 1$.
+\end{itemize}
+If $\sum_u a_{u,\min} > 1$ during simultaneous handovers of many critical AMRs into one cell, hard admission rejection or graceful degradation (prioritizing E-stop over navigation) is mandatory. Full multi-cell co-simulation with Xn signaling is left for future work.
+\end{revblock}
+
+\subsection{Pre-Processing Methods}
+The signals are pre-processed before being fed into the neural modules:
+\begin{enumerate}
+    \item \textbf{Rolling Buffer Feature Scaling:} Raw observations span multiple orders of magnitude. A FIFO ring buffer of depth $W = 10$ ($5.0$\,s of history at $\Delta t = 0.5$\,s) tracks the empirical mean and standard deviation of each feature $f$:
+\begin{equation}
+z_f(t) = \frac{x_f(t) - \hat{\mu}_f(t)}{\hat{\sigma}_f(t) + 10^{-6}}.
+\label{eq:rolling_scaling}
+\end{equation}
+    \item \textbf{Hampel Filter Despiking:} A 5-sample sliding-window median absolute deviation (MAD) filter removes isolated telemetry outliers caused by transient antenna nulls.
+    \item \textbf{Temporal Linear Interpolation:} Short telemetry dropouts (1--2 samples) are imputed by linear interpolation between adjacent valid samples; sustained dropouts trigger the drift fallback of Section~\ref{sec:fallback}.
+\end{enumerate}
+
+\subsection{Model Parameters and Radio Configuration}
+Hyperparameters were selected to match the implementation and satisfy Near-RT RIC CPU execution budgets:
+\begin{itemize}
+    \item \textbf{LSTM QoS Forecaster (Module 5):} 2 unidirectional layers, 64 hidden units, dropout $0.1$, Adam optimizer ($\mathrm{lr}=10^{-3}$), history $W = 10$, lookahead $H = 2.0$\,s ($4$ steps). Stratified train/test split by random seed (seeds 1--3 training, 4--5 held-out test) to prevent scenario leakage.
+    \item \textbf{Priority Classifier (Module 6):} 3-layer MLP ($8 \to 32 \to 16 \to 4$), LayerNorm + ReLU + Softmax, 6,000 synthetic headers split $4{,}200 / 900 / 900$ (train/val/test).
+    \item \textbf{PPO Policy (Module 8):} Two 64-unit hidden layers, $\varepsilon = 0.2$, $\gamma = 0.99$, $\lambda_{\mathrm{GAE}} = 0.95$, entropy coeff.\ $0.01$, reward weights per Eq.~\eqref{eq:ppo_reward}.
+    \item \textbf{28\,GHz Radio Link Budget (Module 2):} $f_c = 28$\,GHz, $B = 100$\,MHz (60\,kHz SCS, $0.125$\,ms residual slot wait), $P_{\mathrm{tx}} = 30$\,dBm, $G_{\mathrm{tx}} = 12$\,dBi, $G_{\mathrm{rx}} = 6$\,dBi, $\mathrm{NF} = 7$\,dB ($N_0 = -87$\,dBm), 3GPP TR~38.901 InF-SL path loss, 1 HARQ retransmission ($+0.50$\,ms RTT), realistic SNR-to-PER mapping ($\text{PER}=10^{-4}$ for $\text{SNR}\ge 18$\,dB up to $0.45$ for $\text{SNR}<-5$\,dB).
+\end{itemize}
+
+\subsection{Evaluation Metrics}
+System performance is evaluated across eight formal metrics:
+\begin{enumerate}
+    \item \textbf{Mean End-to-End Latency ($\bar{L}$):} Average delay of successfully delivered packets:
+\begin{equation}
+\bar{L} = \frac{1}{|\mathcal{P}_{\mathrm{rx}}|} \sum_{p \in \mathcal{P}_{\mathrm{rx}}} \big(t_{\text{rx}}(p) - t_{\text{tx}}(p)\big).
+\label{eq:mean_latency}
+\end{equation}
+    \item \textbf{95th / 99th Percentile Tail Latency ($L_{95}, L_{99}$):} Delay thresholds below which 95\% / 99\% of delivered packets fall.
+    \item \textbf{Critical Safety Latency ($L_{\text{crit}}$):} Delivery latency evaluated strictly for Tier-1 E-stop packets ($\{p \mid w_p \ge w_{\text{crit}}\}$). \rev{Reported both over active E-stop scenarios ($n=25$ runs/scheduler, Scenarios E, F, H, J, K) and averaged across all 11 scenarios ($n=55$, where zero-E-stop scenarios contribute $0$).}
+    \item \textbf{Packet Loss / Backlog Ratio ($P_l$) and True Drop Decomposition:}
+\begin{equation}
+P_l = \frac{|\mathcal{P}_{\text{tx}}| - |\mathcal{P}_{\text{rx}}|}{|\mathcal{P}_{\text{tx}}|}.
+\label{eq:packet_loss_ratio}
+\end{equation}
+    \rev{Crucially, because queued eMBB segments are re-evaluated across consecutive 0.5\,s epochs, $P_l$ counts both permanent drops and un-drained in-flight backlog. We therefore separately report \emph{true channel drops} ($\text{HARQ}$ failures) and \emph{true queue-overflow drops} (backlog exceeding 60 packets/robot).}
+    \item \textbf{Critical SLA Violation Rate ($P_{\text{crit,viol}}$):} Percentage of Tier-1 E-stop packets exceeding $2.0$\,ms (or $10.0$\,ms 5QI-82 PDB) or dropped due to channel/overflow loss.
+    \item \textbf{Slice Reconfiguration Churn ($\Delta_{\text{reconfig}}$):} Mean L2 displacement between consecutive allocation vectors:
+\begin{equation}
+\Delta_{\text{reconfig}} = \frac{1}{T-1} \sum_{t=1}^{T-1} \|\mathbf{a}(t) - \mathbf{a}(t-1)\|_2.
+\label{eq:thrashing_cost}
+\end{equation}
+    \item \textbf{Digital Twin State Estimation Drift ($\mathcal{D}_{\text{DT}}$):} Mean absolute normalized error between physical reality and twin estimate:
+\begin{equation}
+\mathcal{D}_{\text{DT}} = \frac{1}{T} \sum_{t=1}^T \big|S_{\text{physical}}(t) - S_{\text{twin}}(t)\big|.
+\label{eq:fidelity_drift}
+\end{equation}
+    \item \textbf{Near-RT RIC Compute Cycle Latency ($\tau_{\text{cycle}}$):} Per-epoch CPU inference and projection time (Modules~3--9), reported both excluding E2 transport and with $+0.12$ to $+5.0$\,ms modeled E2 round-trip delay.
+\end{enumerate}
+
+\section{Experimental Results}
+\label{sec:results}
+
+\subsection{Dataset, Stress Scenarios, and Experimental Setting}
+\begin{revblock}
+We evaluate CogniNet-6G across \textbf{11 operational factory scenarios (A--K)}, each run for $60$ control epochs ($\Delta t = 0.5$\,s, i.e., $30$\,s simulated duration per run) across $5$ random seeds ($\{42, 101, 202, 303, 999\}$), yielding $55$ runs per scheduler and $440$ total benchmark runs ($26{,}400$ total control steps across all 8 schedulers; for comparison, the submitted version executed $150$ runs $\times$ $60$ steps $= 9{,}000$ total steps, not $9{,}000$ per run). The scenarios match \texttt{CalibratedFactorySim} exactly:
+\begin{enumerate}
+    \item \textbf{A (Nominal):} 10 AMRs/AGVs, periodic mMTC telemetry ($512$\,B) and URLLC-lite navigation ($256$\,B, $85\%$ probability).
+    \item \textbf{B (Telemetry Surge):} Steps 15--26 add $10\times 2$\,KB mission-sync bursts across 60\% of robots.
+    \item \textbf{C (Camera 4K):} Steps $\ge 8$ trigger 4 robots streaming $12\times 64$\,KB video bursts per epoch ($\approx 12$\,Mbps/AMR) with $6$\,dB rack shadowing on 2 robots (steps 18--26).
+    \item \textbf{D (Aisle Convergence):} Steps 10--30 concentrate extra navigation ($6\times 512$\,B) and video ($4\times 64$\,KB) on 50\% of the fleet.
+    \item \textbf{E (Async E-Stop):} Heavy video ($8\times 64$\,KB/AMR, steps 16--26) plus asynchronous Tier-1 E-stop packets ($128$\,B) on \texttt{r01} at steps 20--22 under $10$\,dB human/rack shadowing.
+    \item \textbf{F (Mixed Traffic):} Random $4\times 32$\,KB video ($p=0.45$) and random E-stop ($p=0.12$) per robot across all steps.
+    \item \textbf{G (Repeated Bursts):} Periodic $10\times 64$\,KB video bursts on 40\% of robots (4 of every 12 steps).
+    \item \textbf{H (Unexpected Surge):} Steps 15--22 inject $12\times 64$\,KB video on all robots plus E-stop ($p=0.25$/AMR).
+    \item \textbf{I (Fleet Scaling 20):} Baseline mixed navigation/telemetry traffic scaled to $N=20$ robots (fixed $R_{\max}=100$\,Mbps).
+    \item \textbf{J (Dynamic Blockage):} Abrupt $\mu_b = 22$\,dB (swept to $28$\,dB in E5) metallic container NLOS on 50\% of robots from step 20 onward, with E-stop on \texttt{r01} at steps 20--24 and heavy video.
+    \item \textbf{K (Predictable Crane):} Newly added scenario where metallic crane shadowing ramps linearly over $4$ epochs ($2.0$\,s warning, steps 16--19) into sustained deep NLOS (steps 20--32) and clears over steps 33--36, specifically probing proactive lookahead.
+\end{enumerate}
+\textbf{Hardware Environment:} All experiments ran in WSL2 Ubuntu on an Intel Core i7-12700H CPU host (32\,GB RAM) using \texttt{torch.device('cpu')} (PyTorch 2.14, Stable-Baselines3 2.9, single thread for deterministic timing). Although the host laptop includes an auxiliary NVIDIA GeForce MX450 GPU, all inference and timing figures reflect pure CPU execution rather than a carrier-grade RIC server or RTX-class accelerator.
+\end{revblock}
+
+\subsection{Legacy Audit Corrections (Transparency Note)}
+\begin{revblock}\sloppy
+Auditing the originally submitted codebase in response to Reviewers~2 and~3 revealed five concrete implementation bugs in v1 that have been fully fixed in this revision: (i)~in \path{evaluation/comparison.py}, \texttt{ReactiveThreshold\-Scheduler} received an empty \path{flow_metrics={}} dictionary and \texttt{PredictionOnly\-Scheduler} received \path{historical_utilizations=None}, causing both to fall back to uniform Static Slicing ($4.10 \pm 6.07$\,ms, $0.0000$ churn); (ii)~\path{sim/ns3/ns3_network_model.py} used an uncalibrated SNR formula ($\max(-5, 95-\mathrm{PL})$ with $\mathrm{PL}(20\,\mathrm{m}, 28\,\mathrm{GHz})\approx 102.8$\,dB), locking PER at $0.25$ ($\approx 24\%$ loss across all methods), and clamped critical delays to $\le 8.5$\,ms; (iii)~legacy Table~3 pasted the 3-scenario A0 subset mean ($1.15 \pm 0.12$\,ms) instead of the 10-scenario mean ($4.18 \pm 6.02$\,ms); (iv)~\path{evaluation/ablations.py} lacked an A5 branch and altered $\lambda_{\mathrm{reconfig}}$ only at evaluation time for A6; and (v)~the confusion matrix of 900 test samples was mislabeled as 6,000 samples. All numbers below derive exclusively from the corrected, unclamped suite (\path{evaluation/revision_suite.py}).
+\end{revblock}
+
+\subsection{E1: Exact KKT Projection Verification and Forecaster Performance}
+\begin{revblock}
+Across 10,000 randomized projection tests ($K=3$ and $K=10$, including infeasible negative and out-of-simplex inputs) with 300 \texttt{scipy} SLSQP cross-checks: exact KKT water-filling achieved \textbf{0.0 maximum L2 error} against SLSQP for both equality ($\mathcal{C}_{=}$) and inequality ($\mathcal{C}_{\le}$) simplex constraints. Mean runtime was $70.36\,\mu$s ($101.67\,\mu$s P95) versus $55.66\,\mu$s for the proportional heuristic. On infeasible valid-simplex inputs, the legacy proportional heuristic was strictly suboptimal on \textbf{89.71\% of cases} (mean excess L2 distance $0.004242$, max $0.027426$).
+
+\textbf{Forecaster Metrics (Leakage-Free Seed Split):} Table~\ref{tab:forecaster} reports held-out test metrics (seeds 4--5) for the unidirectional 2-layer LSTM and a Transformer baseline. History window $W=10$ lowers normalized RMSE by \textbf{30.9\%} versus $W=1$ ($0.1982$ vs.\ $0.2869$). Notably, the lightweight Transformer ran in $1.17$\,ms on CPU (not $10.5$\,ms as previously estimated for deeper stacks), with slightly higher normalized RMSE ($0.2063$) than the $H=2.0$\,s LSTM ($0.1982$).
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{\rev{Held-out QoS forecaster accuracy and warm single-sample CPU inference time (train seeds 1--3, test seeds 4--5; zero scenario leakage).}}
+\label{tab:forecaster}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model / Configuration} & \textbf{RMSE (norm.)} & \textbf{RMSE Lat.\ (ms)} & \textbf{MAE Lat.\ (ms)} & \textbf{CPU Inf.\ (ms)} \\
+\midrule
+LSTM ($H=0.5$\,s, $W=10$) & 0.1274 & 31.56 & 15.07 & 0.80 \\
+LSTM ($H=2.0$\,s, $W=10$, \textbf{default}) & \textbf{0.1982} & \textbf{48.59} & \textbf{29.05} & \textbf{0.88} \\
+LSTM ($H=4.0$\,s, $W=10$) & 0.2009 & 57.41 & 29.54 & 0.76 \\
+LSTM ($H=2.0$\,s, $W=1$, no twin buffer) & 0.2869 & 77.43 & 51.66 & 0.61 \\
+Transformer ($H=2.0$\,s, $W=10$) & 0.2063 & 51.52 & 24.11 & 1.17 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{revblock}
+
+\subsection{E2: Main Benchmark Across Eight Distinct Schedulers}
+\begin{revblock}
+Table~\ref{tab:main_benchmark} and Fig.~\ref{fig:rev_benchmark} compare CogniNet-6G against seven genuinely distinct schedulers across all 11 scenarios (A--K) and 5 seeds (440 runs total). Every baseline exhibits distinct latencies, churn, and loss decomposition, confirming independent implementations.
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\caption{\rev{Main benchmark across 8 distinct schedulers, 11 scenarios (A--K), and 5 random seeds (55 runs/scheduler; 440 total). Critical latency is reported separately on \emph{active E-stop runs} ($n=25$, Scenarios E, F, H, J, K) and overall ($n=55$, zero-E-stop runs contribute 0). True channel and overflow drops are separated from cumulative un-drained backlog ($P_l$). Wilcoxon $p$-values compare CogniNet-6G vs.\ each baseline.}}
+\label{tab:main_benchmark}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+\textbf{Scheduler} & \textbf{Mean Lat.\ (ms)} & \textbf{P95 (ms)} & \textbf{$P_l$ (incl.\ bklg)} & \textbf{Ch.\ / Ovf.\ Drop} & \textbf{Active $L_{\text{crit}}$ (ms)} & \textbf{Crit.\ Viol.\ ($>$2\,ms)} & \textbf{L2 Churn} & \textbf{$p$ (Lat / Churn)} \\
+\midrule
+Static Slicing (FIFO) & $114.85 \pm 89.83$ & 281.62 & 25.38\% & 0.005\% / 0.675\% & $239.69 \pm 152.28$ & 80.90\% & 0.0000 & $8.2{\times}10^{-10}$ / $1.1{\times}10^{-10}$ \\
+Reactive Threshold & $103.70 \pm 80.86$ & 263.26 & 14.62\% & 0.012\% / 0.198\% & $211.64 \pm 131.10$ & 80.90\% & 0.0087 & $0.013$ / $1.1{\times}10^{-10}$ \\
+Prediction Only & $100.74 \pm 78.02$ & 263.11 & 12.25\% & 0.020\% / 0.134\% & $217.53 \pm 134.73$ & 82.50\% & 0.0119 & $0.047$ / $5.8{\times}10^{-5}$ \\
+PPO-Only (OREO-style) & $115.73 \pm 90.65$ & 292.45 & 26.57\% & 0.006\% / 0.654\% & $252.64 \pm 152.21$ & 81.17\% & 0.0023 & $1.1{\times}10^{-10}$ / $1.1{\times}10^{-10}$ \\
+5QI Priority + Preemption & $120.99 \pm 90.95$ & 281.65 & 25.38\% & 0.005\% / 0.675\% & $0.459 \pm 0.133$ & 0.00\% & 0.0000 & $1.1{\times}10^{-10}$ / $1.1{\times}10^{-10}$ \\
+Lagrangian PPO (PID) & $122.20 \pm 91.59$ & 296.56 & 26.42\% & 0.004\% / 0.705\% & $0.464 \pm 0.137$ & 0.80\% (1/512) & 0.0073 & $1.1{\times}10^{-10}$ / $6.3{\times}10^{-6}$ \\
+Semantic Only & $83.00 \pm 69.84$ & 245.48 & 13.12\% & 0.013\% / 0.124\% & $0.359 \pm 0.044$ & 0.00\% & 0.0783 & $6.9{\times}10^{-5}$ / $1.1{\times}10^{-10}$ \\
+\textbf{CogniNet-6G (Exact KKT)} & $\mathbf{97.36 \pm 80.87}$ & \textbf{277.03} & \textbf{25.03\%} & \textbf{0.005\% / 0.569\%} & $\mathbf{0.359 \pm 0.068}$ & \textbf{0.00\% (0/500)} & \textbf{0.0296} & \textbf{---} \\
+\bottomrule
+\end{tabular}
+}
+\\[2pt]{\scriptsize Overall $n=55$ all-scenario $L_{\text{crit}}$ for CogniNet-6G: $0.163 \pm 0.186$\,ms (95\% CI $[0.114, 0.212]$\,ms); Semantic Only: $0.163 \pm 0.183$\,ms ($p=0.412$). Active E-stop Wilcoxon $p$ for $L_{\text{crit}}$: CogniNet-6G beats 5QI ($-0.100$\,ms, $p=1.22{\times}10^{-5}$), Lagrangian PPO ($-0.105$\,ms, $p=1.79{\times}10^{-7}$), and all FIFO baselines ($p=5.96{\times}10^{-8}$); statistically tied with Semantic Only ($p=0.426$).}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures_rev/rev_fig2_benchmark.png}
+\caption{\rev{Main benchmark across 8 distinct schedulers (11 scenarios, 5 seeds, $n=55$ trials each): (a) mean critical latency (log scale) vs.\ 2.0\,ms target and 10\,ms 5QI-82 PDB; (b) critical SLA violation rate ($>2$\,ms or drop); (c) all-flow mean latency with 95\% CI; (d) mean L2 slice reconfiguration churn, showing $62.2\%$ reduction of CogniNet-6G ($0.0296$) relative to Semantic Only ($0.0783$).}}
+\label{fig:rev_benchmark}
+\end{figure*}
+
+Four key findings emerge:
+\begin{enumerate}
+    \item \textbf{Priority Preemption Drives Sub-ms E-Stop Delivery:} All four FIFO-based baselines (Static, Reactive, Prediction-Only, PPO-Only) suffer catastrophic head-of-line blocking ($211.6$--$252.6$\,ms active E-stop latency, $80.9$--$82.5\%$ violations). Adding priority preemption eliminates violations under nominal 22\,dB conditions across 5QI ($0.459$\,ms), Semantic Only ($0.359$\,ms), and CogniNet-6G ($0.359$\,ms, $0/500$ drops).
+    \item \textbf{Exact KKT Outperforms Soft-Penalty Lagrangian PPO:} PID-Lagrangian PPO drops 1 critical packet in Scenario~K ($0.80\%$ active violations; $0.36\%$ across all 55 runs) and exhibits $+24.8$\,ms higher all-flow latency ($p=1.11\times 10^{-10}$) and $+0.105$\,ms higher active E-stop latency ($p=1.79\times 10^{-7}$).
+    \item \textbf{Churn Suppression vs.\ Reactive Semantic Only:} Semantic Only achieves the lowest all-flow mean latency ($83.00$\,ms, $p=6.9\times 10^{-5}$) and matches CogniNet-6G on active E-stop latency ($0.359$\,ms, $p=0.426$), \emph{at the cost of $2.65\times$ higher reconfiguration churn} ($0.0783$ vs.\ $0.0296$). CogniNet-6G achieves a \textbf{62.2\% churn reduction} specifically relative to Semantic Only ($p=1.11\times 10^{-10}$), while incurring higher churn than static baselines ($0.0000$) or Lagrangian PPO ($0.0073$).
+    \item \textbf{True Drops vs.\ Un-Drained Backlog:} Although overall $P_l$ averages $25.03\%$ for CogniNet-6G (driven heavily by continuous 4K video saturation in Scenarios C, J, and K), \emph{true physical channel drops are only $0.0052\%$} and \emph{true queue-overflow drops are $0.5692\%$}. The remainder reflects un-drained eMBB backlog carried across 0.5\,s epochs rather than lost E-stop packets.
+\end{enumerate}
+\textbf{Scenario K (Predictable 2.0\,s Crane Shadowing):} Under progressive ramp shadowing, CogniNet-6G achieves $207.44$\,ms all-flow latency, $0.393$\,ms E-stop latency ($0.0\%$ viol.), $0.0089$ churn, and $39.90$\,Mbps non-critical throughput---improving over 5QI Preemption ($244.55$\,ms, $0.590$\,ms, $37.88$\,Mbps) and Lagrangian PPO ($244.31$\,ms, $0.627$\,ms, $4.0\%$ viol.), while trading $+42.4$\,ms all-flow latency to reduce churn by $78.0\%$ vs.\ Semantic Only ($0.0404 \to 0.0089$).
+\end{revblock}
+
+\subsection{E5 \& E6: Safety Threshold Sensitivity (\texorpdfstring{$a_{\min}$}{a\_min}) and Telemetry Outage}
+\label{sec:results_amin}
+\label{sec:results_outage}
+\begin{revblock}
+Figure~\ref{fig:rev_sens_outage} summarizes the sensitivity sweep on $a_{\min} \in [0.05, 0.40]$ across Scenarios E and J (5 seeds each, at both $22$\,dB and $28$\,dB blockage) and the sustained telemetry outage test (0--15\,s, Scenario J, $\tau_{\mathrm{drift}} = 0.15$).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures_rev/rev_fig3_sensitivity_outage.png}
+\caption{\rev{Sensitivity and outage robustness: (a) $a_{\min}$ vs.\ critical SLA violation rate at 22\,dB and 28\,dB blockage (Scenarios E+J, 5 seeds each), demonstrating that $a_{\min}$ is a bandwidth floor, not an unconditional zero-loss guarantee under deep 28\,dB fading; (b) critical latency vs.\ L2 churn trade-off across $a_{\min}$; (c) numerical Digital Twin drift $\mathcal{D}_{\mathrm{DT}}$ during prolonged telemetry outages (0--15\,s) with and without fallback threshold $\tau_{\mathrm{drift}}=0.15$.}}
+\label{fig:rev_sens_outage}
+\end{figure*}
+
+\textbf{$a_{\min}$ Sensitivity (E5):} At $22$\,dB blockage, $a_{\min} \in \{0.05, 0.10\}$ yields $2.0\%$ critical violations ($0.52$\,ms latency), while $a_{\min} \in [0.15, 0.30]$ maintains $0.0\%$ violations ($0.34$--$0.39$\,ms); one stochastic fade drop occurred at $a_{\min}=0.35$ ($2.0\%$). At severe $28$\,dB blockage, violations drop from $10.0\%$ ($a_{\min}=0.05$) and $8.0\%$ ($0.10$) to $2.0\%$ ($0.15$) and $0.0\%$ ($0.20$), yet stochastic physical-layer BLER drops still produce $2.0$--$4.0\%$ violations for $a_{\min} \in [0.25, 0.40]$. Reconfiguration churn increases monotonically with $a_{\min}$ ($0.0075 \to 0.0186$ at $22$\,dB; $0.0094 \to 0.0204$ at $28$\,dB). Thus, $a_{\min}=0.20$ represents a balanced knee under 10-AMR loads, but deployments experiencing $>25$\,dB shadowing require physical-layer diversity (e.g., dual connectivity/beam switching) alongside slice reservation.
+
+\textbf{Sustained Telemetry Outage (E6):} Table~\ref{tab:outage} quantifies $\mathcal{D}_{\mathrm{DT}}$ numerically (addressing Eq.~\eqref{eq:fidelity_drift}). Drift rises smoothly from $0.000$ (0\,s) to $0.0007$ (1\,s), $0.017$ (2.5\,s), $0.082$ (5\,s), $0.238$ (10\,s), and $0.400$ (15\,s; max $1.044$) without fallback. With fallback enabled ($\tau_{\mathrm{drift}} = 0.15$), the controller switches to static safety-oriented slicing for $2, 7, 17,$ and $27$ epochs at $2.5, 5, 10,$ and $15$\,s outages, respectively. Critical SLA violations stay at $0.0\%$ ($0.46$--$0.48$\,ms) throughout, while mean all-flow latency increases modestly from $193.4$\,ms to $208.7$\,ms at 15\,s (and mean drift reads slightly higher, $0.467$, because static fallback alters the physical trajectory relative to the stale pre-outage twin estimate).
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{\rev{Digital Twin drift $\mathcal{D}_{\mathrm{DT}}$ and latency under prolonged telemetry outages (Scenario J, 5 seeds, $\tau_{\mathrm{drift}} = 0.15$).}}
+\label{tab:outage}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Outage (s)} & \textbf{No-FB Mean $\mathcal{D}_{\mathrm{DT}}$} & \textbf{No-FB Max} & \textbf{FB Mean $\mathcal{D}_{\mathrm{DT}}$} & \textbf{FB Steps} & \textbf{FB Mean Lat.\ (ms)} & \textbf{FB Crit.\ Viol.} \\
+\midrule
+0.0 & 0.0000 & 0.000 & 0.0000 & 0 & 193.38 & 0.0\% \\
+1.0 & 0.0007 & 0.037 & 0.0007 & 0 & 193.38 & 0.0\% \\
+2.5 & 0.0171 & 0.560 & 0.0200 & 2 & 194.53 & 0.0\% \\
+5.0 & 0.0820 & 0.872 & 0.0978 & 7 & 198.43 & 0.0\% \\
+10.0 & 0.2381 & 1.030 & 0.2803 & 17 & 202.91 & 0.0\% \\
+15.0 & 0.4002 & 1.044 & 0.4673 & 27 & 208.65 & 0.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{revblock}
+
+\subsection{E4, E7, E8 \& E9: Ablation, Scalability, Priority Classifiers, and CPU Timing}
+\begin{revblock}
+\textbf{Redesigned Ablation Study (E4):} Every modified architectural condition (A3 no-LSTM, A5 $W=1$, A6 $\lambda_{\mathrm{reconfig}}=0$, A7 $H=0.5$\,s, A8 $H=4.0$\,s) was retrained from scratch and evaluated across Scenarios E, J, and K (5 seeds each; 15 runs/condition). Results in Table~\ref{tab:ablation} and Fig.~\ref{fig:rev_quad}(a) reveal an honest picture: removing priority queuing (A2, FIFO) causes severe failure ($241.16$\,ms critical latency, $98.67\%$ violations). Removing $\Pi_{\mathcal{C}}$ (A1), replacing exact KKT with proportional scaling (A0p), or setting $\lambda_{\mathrm{reconfig}}=0$ (A6) each introduces $1.33\%$ violations, and doubling fleet size (A10, $N=20$) yields $2.67\%$ violations---disproving the blanket ``0.00\% across all fleet sizes'' claim of v1. By contrast, removing the LSTM (A3), shrinking $W=1$ (A5), or changing $H$ (A7, A8) leaves critical safety at $0.00\%$ and overall latency within $\approx 2.3$\,ms ($174.6$--$176.9$\,ms). Thus, \emph{priority preemption and exact projection carry the primary safety burden}, while the LSTM forecaster plays only a modest role inside the current 0.5\,s epoch (consistent with Reviewer~2's observation).
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\caption{\rev{Redesigned 11-condition ablation study (Scenarios E, J, K $\times$ 5 seeds = 15 runs/condition). Variants A3, A5, A6, A7, and A8 were retrained independently rather than modified only at evaluation time.}}
+\label{tab:ablation}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+\textbf{ID} & \textbf{Ablation Variant} & \textbf{Mean Lat.\ (ms)} & \textbf{P95 Lat.\ (ms)} & \textbf{Crit.\ Lat.\ (ms)} & \textbf{L2 Churn} & \textbf{Crit.\ Viol.\ ($>$2\,ms)} \\
+\midrule
+A0 & \textbf{Full CogniNet-6G (Exact KKT)} & $176.94 \pm 34.88$ & 461.41 & $0.391 \pm 0.071$ & 0.0104 & \textbf{0.00\%} \\
+A0p & Proportional Scaling Heuristic & $177.23 \pm 35.15$ & 461.43 & $0.373 \pm 0.049$ & 0.0102 & 1.33\% \\
+A1 & w/o Safety Projection ($\Pi_{\mathcal{C}}$) & $176.86 \pm 35.48$ & 457.48 & $0.512 \pm 0.118$ & 0.0070 & 1.33\% \\
+A2 & w/o Priority Queuing (FIFO) & $201.34 \pm 39.48$ & 468.60 & $241.16 \pm 107.72$ & 0.0079 & 98.67\% \\
+A3 & w/o LSTM Forecaster (retrained) & $175.49 \pm 35.30$ & 459.73 & $0.385 \pm 0.059$ & 0.0097 & 0.00\% \\
+A5 & No Twin Buffer ($W=1$, retrained) & $175.94 \pm 34.61$ & 460.21 & $0.378 \pm 0.052$ & 0.0101 & 0.00\% \\
+A6 & w/o Churn Penalty ($\lambda=0$, retr.) & $177.72 \pm 35.43$ & 462.39 & $0.389 \pm 0.066$ & 0.0107 & 1.33\% \\
+A7 & Short Horizon ($H=0.5$\,s, retr.) & $175.70 \pm 34.24$ & 460.19 & $0.387 \pm 0.056$ & 0.0104 & 0.00\% \\
+A8 & Long Horizon ($H=4.0$\,s, retr.) & $174.60 \pm 33.01$ & 452.08 & $0.386 \pm 0.068$ & 0.0101 & 0.00\% \\
+A9 & Constrained Capacity ($50$\,Mbps) & $181.87 \pm 12.02$ & 473.13 & $0.527 \pm 0.142$ & 0.0131 & 0.00\% \\
+A10 & Doubled Fleet ($N=20$ AMRs) & $182.86 \pm 13.12$ & 486.87 & $0.417 \pm 0.104$ & 0.0493 & 2.67\% \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\textbf{Fleet Scalability Sweep (E7):} Sweeping $N \in \{5,10,15,20,25,30,40,50\}$ under fixed $R_{\max}=100$\,Mbps (Scenario F, 3 seeds; Fig.~\ref{fig:rev_quad}(b)) identifies a clear saturation knee at \textbf{$N=15$}: all-flow backlog/loss ratio climbs from $0.00\%$ ($N=5,10$; mean latency $22.2, 48.3$\,ms) to $1.40\%$ ($N=15$; $87.1$\,ms), $9.61\%$ ($N=20$; $126.0$\,ms), $22.52\%$ ($N=25$), $44.42\%$ ($N=30$), $65.04\%$ ($N=40$), and $76.58\%$ ($N=50$; overflow drops $0.10\%$, channel drops $0.0\%$). Meanwhile, preemptive Tier-1 E-stop packets remain protected at $0.30$--$0.33$\,ms ($0.0\%$ violations), and compute time scales gently from $2.64$\,ms to $4.18$\,ms.
+
+\textbf{Header Priority Classifier vs.\ Rule-Based 5QI (E8):} Evaluating 900 held-out test headers (from 6,000 total; 4,200/900/900 split; Fig.~\ref{fig:rev_quad}(c)): on cleanly separable synthetic headers, Rule-Based 5QI Lookup, Logistic Regression, Decision Tree (depth 6), and the 3-layer MLP all attain \textbf{$100.0\%$} accuracy and recall (diagonal test counts: 223, 217, 230, 230). On realistic \emph{noisy, context-dependent} headers (30\% unflagged near-obstacle navigation frames escalated to critical), Rule-Based 5QI falls to \textbf{$69.89\%$} accuracy ($73.99\%$ critical recall), while Logistic Regression achieves $97.44\%$ ($98.21\%$ recall), the 3-layer MLP reaches $98.00\%$ ($99.55\%$ recall), and a depth-6 Decision Tree achieves \textbf{$99.22\%$ ($100.0\%$ recall)}. Thus, a learned classifier is unnecessary when headers are cleanly 5QI-tagged, but outperforms static rules when contextual kinematic features override missing flags---and a shallow decision tree is a competitive, more interpretable alternative to an MLP.
+
+\textbf{Live CPU Micro-Latency Profile (E9):} Across 1,000 iterations on single-threaded CPU (\texttt{i7-12700H}, Fig.~\ref{fig:rev_quad}(d), Table~\ref{tab:timing_breakdown}), total compute averages \textbf{$3.12$\,ms mean} ($5.86$\,ms P95, $10.15$\,ms P99). Including modeled E2-SM actuation RTT, mean loop latency is $3.24$\,ms (local IPC), $4.12$\,ms ($+1$\,ms E2), $6.12$\,ms ($+3$\,ms E2), and $8.12$\,ms ($+5$\,ms E2)---within the O-RAN Near-RT RIC 10\,ms--1\,s envelope on average, though P99 tail spikes exceed 10\,ms without hardware pinning or C++/ONNX compilation.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{\rev{Live single-threaded CPU micro-latency breakdown (1,000 loops, Intel Core i7-12700H WSL2) and modeled E2-SM transport sensitivity.}}
+\label{tab:timing_breakdown}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Pipeline Module} & \textbf{Mean (ms)} & \textbf{P95 (ms)} & \textbf{P99 (ms)} \\
+\midrule
+M3: Hampel Telemetry Filter & 0.203 & 0.321 & 0.899 \\
+M4: Digital Twin Buffer Sync & 0.123 & 0.195 & 0.446 \\
+M5: Unidirectional LSTM (2-layer) & 1.287 & 2.360 & 4.536 \\
+M6: Priority MLP (per packet) & 0.330 & 0.499 & 1.714 \\
+M7: State Vector Assembly (29-D) & 0.072 & 0.088 & 0.198 \\
+M8: PPO Policy Forward Pass & 0.982 & 1.715 & 3.367 \\
+M9: Exact KKT Projection ($\Pi_{\mathcal{C}}$) & 0.124 & 0.190 & 0.416 \\
+\midrule
+\textbf{Total Compute (excl.\ E2)} & \textbf{3.120} & \textbf{5.859} & \textbf{10.151} \\
+\quad + $0.12$\,ms local IPC / + $1.0$\,ms E2 & 3.240 / 4.120 & --- & --- \\
+\quad + $3.0$\,ms E2 / + $5.0$\,ms E2 & 6.120 / 8.120 & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures_rev/rev_fig4_ablation_scale_timing.png}
+\caption{\rev{Component diagnostics, scaling, and timing: (a) redesigned 11-condition ablation critical violations (symlog scale), highlighting priority queuing (A2) as dominant; (b) fleet scalability sweep ($N=5$--$50$, fixed 100\,Mbps) showing the $N=15$ saturation knee; (c) clean vs.\ noisy header classification accuracy and critical recall ($n=900$ test); (d) live CPU execution timing across 1,000 loops plus modeled $+3$\,ms E2 round-trip delay.}}
+\label{fig:rev_quad}
+\end{figure*}
+\end{revblock}
+
+\section{Discussion, Limitations, and Conclusion}
+\label{sec:discussion}
+
+\subsection{Implementation Insights and Comparison with Contemporary Schedulers}
+Developing CogniNet-6G highlighted two practical systems lessons. First, \rev{decoupling slow slice-level orchestration ($\Delta t = 0.5$\,s) from sub-millisecond data-plane priority preemption is essential: relying on PPO slice updates alone cannot meet 1--2\,ms E-stop targets, as shown by the PPO-Only baseline ($252.6$\,ms active latency).} Second, lightweight recurrent models fit CPU Near-RT budgets cleanly: \rev{the 2-layer unidirectional LSTM runs in $0.88$\,ms warm ($1.29$\,ms cold-loop mean) with lower normalized RMSE ($0.198$) than the Transformer ($0.206$, $1.17$\,ms), leaving headroom for PPO ($0.98$\,ms) and exact KKT projection ($0.12$\,ms).}
+
+Compared conceptually with recent O-RAN DRL slicers---without claiming unexecuted head-to-head numbers---CogniNet-6G complements energy-oriented PPO (OREO \cite{qazzaz2026oreo}) by adding packet-level priority preemption and hard feasibility projection; improves upon soft-penalty SLA enforcement (RSLAQ \cite{yungaicela2026rslaq}, corroborated by our PID-Lagrangian PPO run dropping $1/512$ active E-stop packets in Scenario~K); and suppresses control-plane reconfiguration churn by $62.2\%$ relative to a reactive Semantic-Only policy. \rev{(The unsubstantiated ``25\% faster than OREO'' statement from the submitted draft has been removed; our controlled PPO-Only comparison is reported directly in Table~\ref{tab:main_benchmark}.)}
+
+\subsection{Limitations}
+\begin{revblock}
+To define the exact boundary of validity of our findings, we highlight seven limitations:
+\begin{enumerate}
+    \item \textbf{Simulation Fidelity vs.\ Over-the-Air Hardware:} All experiments use a Python packet-level discrete-interval co-simulator with 3GPP TR~38.901 InF-SL equations rather than live ns-3/5G-LENA ray-tracing or commercial 28\,GHz gNodeB/AMR hardware. Physical multipath, antenna steering lag, and OS scheduling jitter are abstracted.
+    \item \textbf{Scope of ``6G'' and ``Semantic'' Terminology:} The system evaluates 5G~NR numerology at 28\,GHz (not finalized 6G waveforms or sub-THz bands) and performs lightweight \emph{header-based priority classification} rather than neural semantic encoding.
+    \item \textbf{Single-Cell Topology:} Handovers across multi-cell campuses were analyzed only qualitatively (Section~\ref{sec:multicell}); simultaneous multi-robot handovers can break single-cell buffer continuity and require Xn-synchronized twins and admission control.
+    \item \textbf{Physical-Layer Limits of $\Pi_{\mathcal{C}}$:} Exact KKT projection enforces a \emph{bandwidth share}, not unconditional latency. At 28\,dB blockage ($a_{\min} \in [0.25, 0.40]$) and $N=20$ stress (A10), residual stochastic drops still yielded $2.0$--$4.0\%$ critical violations.
+    \item \textbf{Modest LSTM Marginal Benefit in 0.5\,s Loop:} In Table~\ref{tab:ablation}, A3 (no LSTM), A5 ($W=1$), and A7/A8 ($H=0.5, 4.0$\,s) achieve similar critical safety to A0, showing that priority preemption and $\Pi_{\mathcal{C}}$---not forecasting---dominate safety metrics in this simulator. Finer-grained control loops and multi-cell predictive handovers are needed to fully realize forecasting gains.
+    \item \textbf{Synthetic Headers and Rule/Tree Parity:} Clean synthetic headers are trivially separable ($100.0\%$ for rule-based 5QI); on noisy context-dependent headers, a shallow depth-6 decision tree ($99.2\%$) matched or exceeded the MLP ($98.0\%$). Real industrial packet captures are needed for external validity.
+    \item \textbf{CPU Host and Backlog Metric:} Timing reflects single-threaded Python/PyTorch on a laptop CPU (P99 compute $10.15$\,ms before E2 delay) rather than a compiled xApp on carrier-grade RIC hardware. Additionally, reported $P_l$ mixes permanent drops ($0.005\%$ channel, $0.57\%$ overflow) with un-drained eMBB backlog.
+\end{enumerate}
+Future work should prioritize over-the-air private 5G/6G testbed validation, multi-cell Xn handover co-simulation, compiled C++/ONNX xApp deployment, and federated adaptation across heterogeneous factory floors.
+\end{revblock}
+
+\subsection{Conclusion}
+\begin{revblock}
+We presented and audited CogniNet-6G, a closed-loop digital twin and priority-aware network slicing framework for private 28\,GHz industrial robot fleets. Replacing the heuristic scaling rule of our initial draft with the exact KKT water-filling projection ($\Pi_{\mathcal{C}}$) yields $0.0$ L2 error against SLSQP across 10,000 tests ($70.4\,\mu$s mean runtime). Across a calibrated, unclamped 440-trial benchmark (11 scenarios, 8 distinct schedulers, 5 seeds), decoupling sub-millisecond priority preemption from a 0.5\,s PPO+$\Pi_{\mathcal{C}}$ control loop delivered active Tier-1 E-stop packets in $0.36 \pm 0.07$\,ms with $0.00\%$ critical violations ($>2$\,ms; 0/500 drops), reduced reconfiguration churn by $62.2\%$ relative to a reactive Semantic-Only policy ($p = 1.11\times 10^{-10}$), and executed in $3.12$\,ms mean CPU compute ($4.12$--$8.12$\,ms with $1$--$5$\,ms modeled E2 delay). At the same time, sensitivity, outage, ablation, and scalability tests reveal clear operational boundaries: $\Pi_{\mathcal{C}}$ guarantees a bandwidth share rather than immunity to deep 28\,dB fading, saturation emerges past $N=15$ robots at 100\,Mbps, priority preemption dominates safety over LSTM lookahead inside a 0.5\,s loop, and noisy-header classification can be served equally well by shallow decision trees or MLPs. These audited findings establish a reproducible baseline for future multi-cell and over-the-air industrial cellular validation.
+\end{revblock}
+
+\section*{Acknowledgements}
+\small
+\noindent The research work has been carried out as part of the Technical Answers for Real World Problems (TARP) project initiative at the School of Computer Science and Engineering, Vellore Institute of Technology, Vellore, Tamil Nadu, India (Course Code: CSI3901, Fall Semester 2026--27). The authors thank faculty supervisors Dr.\ Mohanasundaram R and Dr.\ Deepak Raj D M for their academic guidance.
+
+\section*{Data availability}
+\small\sloppy
+\noindent All co-simulation code, \rev{the corrected revision benchmark suite (\path{evaluation/revision_suite.py}), figure generator (\path{evaluation/generate_revision_figures.py}), raw CSV/JSON outputs (\path{results/revision/}), trained model checkpoints, and the audited bibliography (\path{paper/references_revised.bib})} are publicly available at \url{https://github.com/PraveenKanth-N/CogniNet-6G}.
+\fussy
+
+\section*{Declarations}
+\small
+\noindent\textbf{Competing interests:} The authors declare no competing interests.\\
+\noindent\textbf{Authors' contributions:} Dharma S designed the architecture, developed the Digital Twin and co-simulation pipeline, and performed the benchmarking experiments. Kishore B developed the LSTM forecaster and PPO reinforcement learning agent. Praveen Kanth N implemented the header priority MLP and data pre-processing routines. Mohanasundaram R supervised the research, formulated the methodological framework, reviewed the results, and finalized the manuscript. Deepak Raj D M formulated the methodological framework, reviewed the results, and finalized the manuscript.
+
+\let\oldthebibliography\thebibliography
+\let\endoldthebibliography\endthebibliography
+\renewenvironment{thebibliography}[1]{%
+  \begin{oldthebibliography}{#1}%
+    \fontsize{8.5pt}{10.4pt}\selectfont
+    \setlength{\itemsep}{2.2pt}%
+    \setlength{\parskip}{0pt}%
+}{%
+  \end{oldthebibliography}%
+}
+
+\bibliographystyle{plain}
+\bibliography{references_revised}

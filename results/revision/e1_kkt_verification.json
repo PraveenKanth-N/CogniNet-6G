@@ -1,0 +1,32 @@
+{
+  "n_tests": 10000,
+  "n_slsqp_cross_checks": 300,
+  "max_l2_error_vs_slsqp_equality": 0.0,
+  "max_l2_error_vs_slsqp_inequality": 0.0,
+  "mean_kkt_latency_us": 70.363,
+  "p95_kkt_latency_us": 101.671,
+  "mean_prop_latency_us": 55.661,
+  "mean_exact_l2_dist": 0.105219,
+  "mean_prop_excess_l2_dist": 0.004242,
+  "max_prop_excess_l2_dist": 0.027426,
+  "pct_cases_prop_suboptimal": 89.71,
+  "counterexample": {
+    "a_tilde": [
+      0.05,
+      0.75,
+      0.2
+    ],
+    "exact_kkt": [
+      0.2,
+      0.675,
+      0.125
+    ],
+    "exact_kkt_l2_dist": 0.183712,
+    "proportional": [
+      0.2,
+      0.631579,
+      0.168421
+    ],
+    "proportional_l2_dist": 0.193703
+  }
+}

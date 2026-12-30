@@ -1,0 +1,79 @@
+\documentclass[10.5pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=22mm,top=22mm,bottom=22mm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{cite}
+\usepackage{hyperref}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{fancyhdr}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{times}
+\usepackage{helvet}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{url}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+
+\definecolor{revblue}{RGB}{0,68,165}
+\definecolor{linkteal}{RGB}{0,105,105}
+
+\linespread{1.13}
+\setlength{\parskip}{3.5pt plus 1pt minus 0.5pt}
+\setlength{\textfloatsep}{12pt plus 2pt minus 2pt}
+\setlength{\floatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\setlength{\abovedisplayskip}{6pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{6pt plus 2pt minus 2pt}
+\setlist{nosep, leftmargin=1.4em}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=linkteal,
+    citecolor=linkteal,
+    urlcolor=linkteal,
+    hypertexnames=false
+}
+
+% Marked-up copy: highlight revised/added text in dark blue; untouched verbatim text stays black
+\newcommand{\rev}[1]{{\color{revblue}#1}}
+\newenvironment{revblock}{\begingroup\color{revblue}}{\endgroup}
+\newcommand{\markedbanner}{%
+\begin{tcolorbox}[colback=blue!5,colframe=revblue,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt]
+\small\sffamily\textbf{\textcolor{revblue}{Marked-Up Revision Copy (Related File) --- Submission ID: 084570b1-a8f6-4e58-bd7f-634e38eab093.}}
+Passages, equations, tables, and figures shown in \textcolor{revblue}{blue} indicate text revised or newly added in response to Editor Rui Song and Reviewers~1--3. Text in black is retained verbatim from the submitted manuscript. Please refer to \texttt{main\_revised.pdf} for the clean manuscript without change highlighting.
+\end{tcolorbox}\vspace{0.5em}}
+
+\titleformat{\section}{\large\sffamily\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalsize\sffamily\bfseries}{\thesubsection}{0.8em}{}
+\titleformat{\subsubsection}{\small\sffamily\bfseries}{\thesubsubsection}{0.8em}{}
+\titlespacing*{\section}{0pt}{1.5ex plus .4ex minus .2ex}{0.7ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{1.2ex plus .3ex minus .2ex}{0.5ex plus .2ex}
+\titlespacing*{\subsubsection}{0pt}{0.9ex plus .2ex minus .1ex}{0.4ex plus .1ex}
+
+\captionsetup[figure]{labelfont={bf,small,sf},textfont={small},name={Fig.},labelsep=period}
+\captionsetup[table]{labelfont={bf,small,sf},textfont={small},name={Table},labelsep=period}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily CogniNet-6G --- Marked-Up Revision Copy (Blue = Revised/Added)}
+\fancyhead[R]{\small\sffamily Dharma S et al.}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\begin{document}
+\input{main_revised_body.tex}
+\end{document}

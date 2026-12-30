@@ -7,6 +7,41 @@ Overriding is non-negotiable and strictly deterministic.
 
 from typing import Dict, List, Any, Tuple
 from dataclasses import dataclass
+import numpy as np
+
+
+def exact_kkt_simplex_projection(
+    a_tilde: np.ndarray,
+    lower_bounds: np.ndarray,
+    budget: float = 1.0,
+    inequality: bool = True,
+) -> np.ndarray:
+    """
+    Exact Euclidean projection onto the lower-bounded simplex:
+      equality:   {a : sum(a) == budget, a >= lower_bounds}
+      inequality: {a : sum(a) <= budget, a >= lower_bounds}
+    Uses the shift y = a - lower_bounds to reduce to the Duchi et al. (ICML 2008)
+    O(K log K) water-filling projection onto the scaled simplex.
+    """
+    a_tilde = np.asarray(a_tilde, dtype=np.float64)
+    b = np.asarray(lower_bounds, dtype=np.float64)
+    k = len(a_tilde)
+    b_sum = float(np.sum(b))
+    if b_sum >= budget:
+        return b * (budget / b_sum) if b_sum > 0 else np.full(k, budget / k)
+    if inequality:
+        a_box = np.maximum(a_tilde, b)
+        if np.sum(a_box) <= budget:
+            return a_box
+    rem = budget - b_sum
+    z = a_tilde - b
+    u = np.sort(z)[::-1]
+    cssv = np.cumsum(u) - rem
+    ind = np.arange(1, k + 1)
+    rho = int(np.nonzero(u - cssv / ind > 0)[0][-1])
+    nu = cssv[rho] / float(rho + 1)
+    return b + np.maximum(z - nu, 0.0)
+
 
 @dataclass
 class SafetyAuditLog:

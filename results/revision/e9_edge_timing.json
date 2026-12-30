@@ -1,0 +1,52 @@
+{
+  "hardware": "CPU (torch.device('cpu'), Intel Core i7-12700H WSL2 host)",
+  "iterations": 1000,
+  "modules": {
+    "telemetry_hampel_filter": {
+      "mean_ms": 0.2026,
+      "p95_ms": 0.3207,
+      "p99_ms": 0.8986
+    },
+    "dt_buffer_sync": {
+      "mean_ms": 0.1227,
+      "p95_ms": 0.195,
+      "p99_ms": 0.4463
+    },
+    "lstm_forecaster_2layer": {
+      "mean_ms": 1.2865,
+      "p95_ms": 2.3602,
+      "p99_ms": 4.5361
+    },
+    "semantic_mlp_per_packet": {
+      "mean_ms": 0.3303,
+      "p95_ms": 0.4992,
+      "p99_ms": 1.7136
+    },
+    "state_assembly_29d": {
+      "mean_ms": 0.0717,
+      "p95_ms": 0.0883,
+      "p99_ms": 0.1978
+    },
+    "ppo_policy_forward": {
+      "mean_ms": 0.982,
+      "p95_ms": 1.7152,
+      "p99_ms": 3.3665
+    },
+    "exact_kkt_projection": {
+      "mean_ms": 0.1239,
+      "p95_ms": 0.1899,
+      "p99_ms": 0.4156
+    },
+    "compute_total_excl_e2": {
+      "mean_ms": 3.1198,
+      "p95_ms": 5.8587,
+      "p99_ms": 10.1507
+    }
+  },
+  "e2_actuation_sensitivity_ms": {
+    "local_ipc_sim": 3.2398,
+    "physical_e2_1ms": 4.1198,
+    "physical_e2_3ms": 6.1198,
+    "physical_e2_5ms": 8.1198
+  }
+}
